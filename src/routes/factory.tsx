@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, ChipGroup, Field, StatusPill } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { generateIdeas, generateTrends, batchGenerate, type Idea } from "@/lib/factory.functions";
 import { listProjects } from "@/lib/library.functions";
+import { startBatchRender, tickBatchRender, getRenderQueue } from "@/lib/render.functions";
+
+type QueueItem = Awaited<ReturnType<typeof tickBatchRender>>["items"][number];
 
 export const Route = createFileRoute("/factory")({
   head: () => ({
