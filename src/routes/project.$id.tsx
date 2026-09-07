@@ -727,7 +727,7 @@ function RenderPanel({
   onChange,
 }: {
   id: string;
-  scenes: SceneRow[];
+  scenes: ProjectData["scenes"];
   urls: Record<string, string>;
   audioUrl: string | null;
   vertical: boolean;
@@ -923,7 +923,7 @@ function ClipExportButton({
   sourceUrl,
   onChange,
 }: {
-  clip: ClipRow;
+  clip: ProjectData["clips"][number];
   sourceUrl: string;
   onChange: () => void;
 }) {
