@@ -716,3 +716,284 @@ function FinalPreview({
     </div>
   );
 }
+
+/** Real output: an AI-rendered continuous MP4, or an export of your own timeline. */
+function RenderPanel({
+  id,
+  scenes,
+  urls,
+  audioUrl,
+  vertical,
+  onChange,
+}: {
+  id: string;
+  scenes: SceneRow[];
+  urls: Record<string, string>;
+  audioUrl: string | null;
+  vertical: boolean;
+  onChange: () => void;
+}) {
+  const { user } = useAuth();
+  const start = useServerFn(startFinalRender);
+  const poll = useServerFn(pollFinalRender);
+  const state = useServerFn(getRenderState);
+  const attach = useServerFn(attachRenderedVideo);
+
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState<string>("");
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [quality, setQuality] = useState<"draft" | "final">("draft");
+
+  useEffect(() => {
+    let alive = true;
+    state({ data: { projectId: id } }).then((r) => {
+      if (!alive) return;
+      if (r.url) setVideoUrl(r.url);
+      if (r.job && (r.job.status === "running" || r.job.status === "queued")) {
+        setJobId(r.job.id);
+        setProgress(r.job.progress);
+        setStage(`Scene ${r.job.step + 1} of ${r.job.total || 1}`);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id, state]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await poll({ data: { jobId } });
+        if (!alive) return;
+        if (r.status === "completed") {
+          setProgress(100);
+          setStage("Done");
+          setVideoUrl(r.url ?? null);
+          setJobId(null);
+          toast.success("Your video is rendered");
+          onChange();
+          return;
+        }
+        if (r.status === "failed") {
+          setJobId(null);
+          setStage("");
+          toast.error(r.error ?? "Render failed");
+          return;
+        }
+        setProgress(r.progress ?? 0);
+        setStage(`Scene ${(r.step ?? 0) + 1} of ${r.total ?? 1}`);
+        setTimeout(tick, 8000);
+      } catch (e) {
+        if (!alive) return;
+        setJobId(null);
+        toast.error(e instanceof Error ? e.message : "Render failed");
+      }
+    };
+    const t = setTimeout(tick, 4000);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [jobId, poll, onChange]);
+
+  const beginRender = useMutation({
+    mutationFn: () => start({ data: { projectId: id, quality } }),
+    onSuccess: (r) => {
+      setJobId(r.jobId);
+      setProgress(2);
+      setStage(`Scene 1 of ${r.totalSteps}`);
+      toast.success("Rendering started — this takes a few minutes");
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not start the render"),
+  });
+
+  const exportTimeline = async () => {
+    if (!user) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    setExporting(true);
+    setStage("Recording your timeline");
+    try {
+      const list = scenes.map((s, i) => ({
+        videoUrl: s.video_path ? (urls[s.video_path] ?? null) : null,
+        imageUrl: s.image_path ? (urls[s.image_path] ?? null) : null,
+        audioUrl: i === 0 ? audioUrl : null,
+        seconds: Math.max(2, Number(s.end_s) - Number(s.start_s) || 4),
+        narration: s.narration,
+      }));
+      const { blob, ext } = await renderTimeline({
+        scenes: list,
+        vertical,
+        onProgress: (f) => setProgress(Math.round(f * 100)),
+      });
+      const path = await uploadRendered({
+        supabase: supabase as never,
+        userId: user.id,
+        blob,
+        ext,
+        prefix: `timeline-${id}`,
+      });
+      const saved = await attach({
+        data: { path, projectId: id, name: "Exported timeline", seconds: undefined },
+      });
+      setVideoUrl(saved.url);
+      setProgress(100);
+      setStage("Done");
+      toast.success("Export saved to your library");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const busy = !!jobId || exporting;
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg">Final video</h2>
+        <span className="text-xs text-muted-foreground">Real file you can download</span>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        AI render creates one continuous video from your scenes, with its own soundtrack. Export
+        timeline records exactly what the preview plays, including your voiceover.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => beginRender.mutate()} disabled={busy || beginRender.isPending}>
+          {jobId ? "Rendering…" : "🎬 AI render video"}
+        </Button>
+        <Button variant="outline" onClick={exportTimeline} disabled={busy}>
+          {exporting ? "Recording…" : "⬇ Export timeline"}
+        </Button>
+        <div className="flex gap-1 text-xs">
+          {(["draft", "final"] as const).map((q) => (
+            <button
+              key={q}
+              onClick={() => setQuality(q)}
+              className={`rounded-full px-3 py-1 ${
+                quality === q ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+              }`}
+            >
+              {q === "draft" ? "Draft 360p" : "Final 720p"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {busy || progress > 0 ? (
+        <div className="space-y-1">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {stage} {progress ? `· ${progress}%` : ""}
+          </p>
+        </div>
+      ) : null}
+      {videoUrl ? (
+        <div className="space-y-2">
+          <video
+            src={videoUrl}
+            controls
+            className={`w-full rounded-lg bg-black ${vertical ? "max-w-64" : ""}`}
+          />
+          <a
+            href={videoUrl}
+            download
+            className="inline-block text-sm font-semibold text-primary underline"
+          >
+            Download video
+          </a>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Cuts a real Short out of the uploaded source, captions burned in. */
+function ClipExportButton({
+  clip,
+  sourceUrl,
+  onChange,
+}: {
+  clip: ClipRow;
+  sourceUrl: string;
+  onChange: () => void;
+}) {
+  const { user } = useAuth();
+  const attach = useServerFn(attachRenderedVideo);
+  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState(0);
+  const [url, setUrl] = useState<string | null>(null);
+
+  const run = async () => {
+    if (!user) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const startS = Number(clip.start_s);
+      const endS = Number(clip.end_s);
+      const lines = ((clip.captions ?? []) as { text: string }[]).filter((c) => c.text);
+      const per = lines.length ? (endS - startS) / lines.length : 0;
+      const { blob, ext } = await renderSegment({
+        videoUrl: sourceUrl,
+        start: startS,
+        end: endS,
+        vertical: true,
+        hook: clip.hook,
+        captions: lines.map((c, i) => ({
+          start: startS + i * per,
+          end: startS + (i + 1) * per,
+          text: c.text,
+        })),
+        onProgress: (f) => setPct(Math.round(f * 100)),
+      });
+      const path = await uploadRendered({
+        supabase: supabase as never,
+        userId: user.id,
+        blob,
+        ext,
+        prefix: `short-${clip.id}`,
+      });
+      const saved = await attach({
+        data: {
+          path,
+          clipId: clip.id,
+          projectId: clip.project_id as string,
+          name: clip.title ?? "Short",
+          seconds: endS - startS,
+        },
+      });
+      setUrl(saved.url);
+      toast.success("Short exported to your library");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="outline" onClick={run} disabled={busy}>
+        {busy ? `Cutting… ${pct}%` : "✂ Export Short"}
+      </Button>
+      {url ? (
+        <a href={url} download className="self-center text-sm font-semibold text-primary underline">
+          Download
+        </a>
+      ) : null}
+    </>
+  );
+}
