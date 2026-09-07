@@ -27,7 +27,11 @@ export const Route = createFileRoute("/clipper")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Clipper,
+  component: () => (
+    <RequireAuth>
+      <Clipper />
+    </RequireAuth>
+  ),
 });
 
 const INTENT = ["Clip It", "Create From It", "Both"] as const;

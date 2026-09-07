@@ -27,7 +27,11 @@ export const Route = createFileRoute("/create")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Create,
+  component: () => (
+    <RequireAuth>
+      <Create />
+    </RequireAuth>
+  ),
 });
 
 const MODES = [
