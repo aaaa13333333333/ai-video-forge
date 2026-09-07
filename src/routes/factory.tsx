@@ -56,24 +56,71 @@ function Factory() {
   const makeTrends = useServerFn(generateTrends);
   const runBatch = useServerFn(batchGenerate);
   const fetchProjects = useServerFn(listProjects);
+  const startRenders = useServerFn(startBatchRender);
+  const tickRenders = useServerFn(tickBatchRender);
+  const loadQueue = useServerFn(getRenderQueue);
 
   const [topic, setTopic] = useState("Personal finance");
   const [ideaCount, setIdeaCount] = useState("10 ideas");
-  const [batchSize, setBatchSize] = useState("3 videos");
+  const [batchSize, setBatchSize] = useState("10 videos");
   const [platform, setPlatform] = useState("TikTok");
   const [style, setStyle] = useState("Motivational");
+  const [quality, setQuality] = useState<string>("Draft 360p");
   const [series, setSeries] = useState("");
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [batch, setBatch] = useState<string | null>(null);
+  const [items, setItems] = useState<QueueItem[]>([]);
+  const [rendering, setRendering] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const queue = useQuery({ queryKey: ["factory-projects"], queryFn: () => fetchProjects({}) });
+
+  // Keep advancing the whole batch: every render in flight moves forward per tick.
+  const pump = useCallback(
+    async (id: string) => {
+      try {
+        const r = await tickRenders({ data: { batch: id } });
+        setItems(r.items);
+        if (r.done) {
+          setRendering(false);
+          const ok = r.items.filter((i) => i.status === "completed").length;
+          if (r.items.length) toast.success(`${ok} of ${r.items.length} videos rendered and saved`);
+          queue.refetch();
+          return;
+        }
+        setRendering(true);
+        timer.current = setTimeout(() => void pump(id), 9000);
+      } catch (e) {
+        setRendering(false);
+        toast.error(e instanceof Error ? e.message : "Rendering stopped");
+      }
+    },
+    [tickRenders, queue],
+  );
+
+  // Resume an unfinished queue after a reload.
+  useEffect(() => {
+    let alive = true;
+    loadQueue({ data: {} }).then((r) => {
+      if (!alive || !r.batch) return;
+      setBatch(r.batch);
+      setItems(r.items);
+      if (!r.done) void pump(r.batch);
+    });
+    return () => {
+      alive = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ideasRun = useMutation({
     mutationFn: () =>
       makeIdeas({ data: { topic, count: Number(ideaCount.split(" ")[0]), platform } }),
     onSuccess: (r) => {
       setIdeas(r.ideas);
-      setPicked(r.ideas.slice(0, 3).map((i) => i.title));
+      setPicked(r.ideas.slice(0, 10).map((i) => i.title));
       toast.success(`${r.ideas.length} ideas ready — pick the ones to produce`);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not generate ideas"),
@@ -85,19 +132,30 @@ function Factory() {
   });
 
   const batchRun = useMutation({
-    mutationFn: (list: string[]) =>
-      runBatch({
+    mutationFn: async (list: string[]) => {
+      const written = await runBatch({
         data: {
           ideas: list,
           platform,
           style,
           ...(series.trim() ? { series: series.trim() } : {}),
         },
-      }),
+      });
+      const ids = written.results
+        .map((r) => ("projectId" in r ? (r.projectId as string) : null))
+        .filter((id): id is string => !!id);
+      if (!ids.length) throw new Error("No videos could be written");
+      const started = await startRenders({
+        data: { projectIds: ids, quality: quality.startsWith("Draft") ? "draft" : "final" },
+      });
+      return { written: ids.length, total: written.results.length, ...started };
+    },
     onSuccess: (r) => {
-      const ok = r.results.filter((x) => x.projectId).length;
-      toast.success(`${ok} of ${r.results.length} videos written into your projects`);
+      setBatch(r.batch);
+      setRendering(true);
+      toast.success(`${r.written} of ${r.total} videos written — rendering ${r.queued} now`);
       queue.refetch();
+      void pump(r.batch);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Batch failed"),
   });
@@ -114,6 +172,8 @@ function Factory() {
     }
     batchRun.mutate(list);
   };
+
+  const done = items.filter((i) => i.status === "completed").length;
 
   return (
     <AppShell>
