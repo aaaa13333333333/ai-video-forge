@@ -335,7 +335,108 @@ export async function renderTimeline({
   return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
 }
 
-/** Uploads a rendered file to the user's private media storage. */
+/**
+ * Joins the rendered parts of a long video into ONE finished file, with sound,
+ * at the requested resolution. Each part plays end to end while the canvas is
+ * recorded, so the result is a single continuous full-length video.
+ */
+export async function joinSegments({
+  urls,
+  vertical = true,
+  resolution = "1080p",
+  onProgress,
+}: {
+  urls: string[];
+  vertical?: boolean;
+  resolution?: ExportResolution;
+  onProgress?: (fraction: number) => void;
+}): Promise<{ blob: Blob; ext: string }> {
+  const mimeType = pickMimeType();
+  if (!mimeType) throw new Error("This browser cannot join video. Try Chrome or Edge.");
+  if (!urls.length) throw new Error("There are no parts to join yet.");
+
+  const size = frameSize(vertical, resolution);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not prepare the canvas.");
+
+  const audioCtx = new AudioContext();
+  const dest = audioCtx.createMediaStreamDestination();
+  const stream = canvas.captureStream(30);
+  dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+
+  const chunks: Blob[] = [];
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
+  recorder.ondataavailable = (e) => {
+    if (e.data.size) chunks.push(e.data);
+  };
+  recorder.start(500);
+
+  for (let i = 0; i < urls.length; i++) {
+    const video = document.createElement("video");
+    video.src = urls[i] as string;
+    video.crossOrigin = "anonymous";
+    video.playsInline = true;
+    video.preload = "auto";
+    await new Promise<void>((resolve) => {
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => resolve();
+    });
+    try {
+      audioCtx.createMediaElementSource(video).connect(dest);
+    } catch {
+      /* part exported without sound if the browser blocks audio capture */
+    }
+    await video.play().catch(() => undefined);
+
+    let raf = 0;
+    const draw = () => {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (vw && vh) {
+        const scale = Math.max(canvas.width / vw, canvas.height / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      }
+      const part = video.duration ? video.currentTime / video.duration : 0;
+      onProgress?.(Math.min(1, (i + part) / urls.length));
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (video.ended || (video.duration && video.currentTime >= video.duration - 0.05)) {
+          resolve();
+        } else {
+          setTimeout(check, 100);
+        }
+      };
+      video.onended = () => resolve();
+      check();
+    });
+    cancelAnimationFrame(raf);
+    video.pause();
+  }
+
+  const blob = await new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+    recorder.stop();
+  });
+  stream.getTracks().forEach((t) => t.stop());
+  await audioCtx.close().catch(() => undefined);
+  return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
+}
+
+
 export async function uploadRendered({
   supabase,
   userId,
