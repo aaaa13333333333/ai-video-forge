@@ -10,16 +10,30 @@
 
 export type CaptionCue = { start: number; end: number; text: string };
 
+export type ExportResolution = "720p" | "1080p";
+
 export type RenderOptions = {
   videoUrl: string;
   start: number;
   end: number;
   vertical?: boolean;
+  resolution?: ExportResolution;
   captions?: CaptionCue[];
   hook?: string | null;
   captionColor?: string;
   onProgress?: (fraction: number) => void;
 };
+
+/** Pixel size of the output frame for a shape + quality. */
+export function frameSize(vertical: boolean, resolution: ExportResolution = "1080p") {
+  const long = resolution === "1080p" ? 1920 : 1280;
+  const short = resolution === "1080p" ? 1080 : 720;
+  return vertical ? { width: short, height: long } : { width: long, height: short };
+}
+
+function bitrateFor(resolution: ExportResolution) {
+  return resolution === "1080p" ? 12_000_000 : 6_000_000;
+}
 
 export function pickMimeType() {
   const candidates = [
@@ -31,6 +45,7 @@ export function pickMimeType() {
   if (typeof MediaRecorder === "undefined") return null;
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
+
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
   const words = text.split(/\s+/);
