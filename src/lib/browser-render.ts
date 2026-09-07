@@ -301,8 +301,16 @@ export async function renderTimeline({
           }
         }
         if (scene.narration) {
-          drawBanner(ctx, scene.narration, canvas.width, canvas.height * 0.8, 42, captionColor);
+          drawBanner(
+            ctx,
+            scene.narration,
+            canvas.width,
+            canvas.height * 0.8,
+            42 * textScale,
+            captionColor,
+          );
         }
+
         onProgress?.(Math.min(1, (elapsed + local) / total));
         if (local >= scene.seconds) {
           resolve();
