@@ -436,6 +436,7 @@ export async function joinSegments({
   return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
 }
 
+/** Uploads a rendered file to the user's private media storage. */
 
 export async function uploadRendered({
   supabase,
