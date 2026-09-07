@@ -14,7 +14,329 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assets: {
+        Row: {
+          content: string | null
+          created_at: string
+          id: string
+          kind: string
+          meta: Json
+          name: string
+          path: string | null
+          project_id: string | null
+          tags: string[]
+          user_id: string
+        }
+        Insert: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          meta?: Json
+          name: string
+          path?: string | null
+          project_id?: string | null
+          tags?: string[]
+          user_id: string
+        }
+        Update: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          meta?: Json
+          name?: string
+          path?: string | null
+          project_id?: string | null
+          tags?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clips: {
+        Row: {
+          captions: Json
+          created_at: string
+          description: string | null
+          end_s: number
+          hashtags: string[]
+          hook: string | null
+          id: string
+          idx: number
+          project_id: string
+          reason: string | null
+          score: number | null
+          start_s: number
+          thumbnail_path: string | null
+          title: string | null
+          user_id: string
+        }
+        Insert: {
+          captions?: Json
+          created_at?: string
+          description?: string | null
+          end_s?: number
+          hashtags?: string[]
+          hook?: string | null
+          id?: string
+          idx?: number
+          project_id: string
+          reason?: string | null
+          score?: number | null
+          start_s?: number
+          thumbnail_path?: string | null
+          title?: string | null
+          user_id: string
+        }
+        Update: {
+          captions?: Json
+          created_at?: string
+          description?: string | null
+          end_s?: number
+          hashtags?: string[]
+          hook?: string | null
+          id?: string
+          idx?: number
+          project_id?: string
+          reason?: string | null
+          score?: number | null
+          start_s?: number
+          thumbnail_path?: string | null
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clips_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      jobs: {
+        Row: {
+          created_at: string
+          error: string | null
+          id: string
+          progress: number
+          project_id: string | null
+          provider: string | null
+          result: Json
+          status: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: number
+          project_id?: string | null
+          provider?: string | null
+          result?: Json
+          status?: string
+          type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: number
+          project_id?: string | null
+          provider?: string | null
+          result?: Json
+          status?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          niche: string | null
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id: string
+          niche?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          niche?: string | null
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          caption_style: string | null
+          created_at: string
+          format: string
+          hook: string | null
+          id: string
+          kind: string
+          language: string
+          length: string | null
+          meta: Json
+          mode: string | null
+          music: string | null
+          platform: string | null
+          prompt: string | null
+          script: string | null
+          source_path: string | null
+          source_url: string | null
+          status: string
+          style: string | null
+          title: string
+          tone: string | null
+          updated_at: string
+          user_id: string
+          voice: string | null
+        }
+        Insert: {
+          caption_style?: string | null
+          created_at?: string
+          format?: string
+          hook?: string | null
+          id?: string
+          kind?: string
+          language?: string
+          length?: string | null
+          meta?: Json
+          mode?: string | null
+          music?: string | null
+          platform?: string | null
+          prompt?: string | null
+          script?: string | null
+          source_path?: string | null
+          source_url?: string | null
+          status?: string
+          style?: string | null
+          title?: string
+          tone?: string | null
+          updated_at?: string
+          user_id: string
+          voice?: string | null
+        }
+        Update: {
+          caption_style?: string | null
+          created_at?: string
+          format?: string
+          hook?: string | null
+          id?: string
+          kind?: string
+          language?: string
+          length?: string | null
+          meta?: Json
+          mode?: string | null
+          music?: string | null
+          platform?: string | null
+          prompt?: string | null
+          script?: string | null
+          source_path?: string | null
+          source_url?: string | null
+          status?: string
+          style?: string | null
+          title?: string
+          tone?: string | null
+          updated_at?: string
+          user_id?: string
+          voice?: string | null
+        }
+        Relationships: []
+      }
+      scenes: {
+        Row: {
+          audio_path: string | null
+          camera: string | null
+          created_at: string
+          end_s: number
+          id: string
+          idx: number
+          image_path: string | null
+          media_source: string | null
+          narration: string | null
+          overlay: string | null
+          project_id: string
+          start_s: number
+          transition: string | null
+          user_id: string
+          video_path: string | null
+          visual: string | null
+        }
+        Insert: {
+          audio_path?: string | null
+          camera?: string | null
+          created_at?: string
+          end_s?: number
+          id?: string
+          idx?: number
+          image_path?: string | null
+          media_source?: string | null
+          narration?: string | null
+          overlay?: string | null
+          project_id: string
+          start_s?: number
+          transition?: string | null
+          user_id: string
+          video_path?: string | null
+          visual?: string | null
+        }
+        Update: {
+          audio_path?: string | null
+          camera?: string | null
+          created_at?: string
+          end_s?: number
+          id?: string
+          idx?: number
+          image_path?: string | null
+          media_source?: string | null
+          narration?: string | null
+          overlay?: string | null
+          project_id?: string
+          start_s?: number
+          transition?: string | null
+          user_id?: string
+          video_path?: string | null
+          visual?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
