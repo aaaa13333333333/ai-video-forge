@@ -18,6 +18,7 @@ import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as ClipperRouteImport } from './routes/clipper'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as FactoryRouteImport } from './routes/factory'
+import { Route as LibraryRouteImport } from './routes/library'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TemplatesRouteImport } from './routes/templates'
@@ -67,6 +68,11 @@ const FactoryRoute = FactoryRouteImport.update({
   path: '/factory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
@@ -181,6 +193,7 @@ export interface RootRouteChildren {
   ClipperRoute: typeof ClipperRoute
   CreateRoute: typeof CreateRoute
   FactoryRoute: typeof FactoryRoute
+  LibraryRoute: typeof LibraryRoute
   ProjectsRoute: typeof ProjectsRoute
   SettingsRoute: typeof SettingsRoute
   TemplatesRoute: typeof TemplatesRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FactoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects': {
       id: '/projects'
       path: '/projects'
@@ -285,6 +305,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClipperRoute: ClipperRoute,
   CreateRoute: CreateRoute,
   FactoryRoute: FactoryRoute,
+  LibraryRoute: LibraryRoute,
   ProjectsRoute: ProjectsRoute,
   SettingsRoute: SettingsRoute,
   TemplatesRoute: TemplatesRoute,
