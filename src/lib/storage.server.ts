@@ -28,6 +28,12 @@ export async function signedUrl(path: string | null | undefined, seconds = 3600)
   return data?.signedUrl ?? null;
 }
 
+export async function downloadMedia(path: string): Promise<Uint8Array> {
+  const { data, error } = await supabaseAdmin.storage.from("media").download(path);
+  if (error || !data) throw new Error(`Could not read the stored file: ${error?.message ?? path}`);
+  return new Uint8Array(await data.arrayBuffer());
+}
+
 export async function signedUrls(paths: (string | null | undefined)[], seconds = 3600) {
   const out: Record<string, string> = {};
   await Promise.all(
