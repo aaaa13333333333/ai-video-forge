@@ -7,6 +7,7 @@ import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, ChipGroup, Field } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { generateScript } from "@/lib/studio.functions";
+import { templateBySlug } from "@/lib/templates";
 
 export const Route = createFileRoute("/create")({
   validateSearch: (search: Record<string, unknown>) => ({
