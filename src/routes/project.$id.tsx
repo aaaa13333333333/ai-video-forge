@@ -18,7 +18,14 @@ import {
 } from "@/lib/studio.functions";
 import { analyzeSource, generateClipThumbnail } from "@/lib/clipper.functions";
 import { startFinalRender, pollFinalRender, attachRenderedVideo, getRenderState } from "@/lib/render.functions";
-import { renderSegment, renderTimeline, uploadRendered, pickMimeType } from "@/lib/browser-render";
+import {
+  renderSegment,
+  renderTimeline,
+  joinSegments,
+  uploadRendered,
+  pickMimeType,
+} from "@/lib/browser-render";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
