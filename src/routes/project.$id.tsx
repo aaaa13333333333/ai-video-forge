@@ -185,6 +185,19 @@ function StudioWorkspace({
           {audioUrl ? <audio src={audioUrl} controls className="w-full" /> : null}
         </Card>
 
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg">Preview player</h2>
+            <span className="text-xs text-muted-foreground">Plays every scene in order</span>
+          </div>
+          <FinalPreview
+            scenes={data.scenes}
+            urls={data.urls}
+            audioUrl={audioUrl}
+            vertical={(data.project.format ?? "").includes("9:16")}
+          />
+        </Card>
+
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Scenes</h2>
@@ -194,6 +207,7 @@ function StudioWorkspace({
             <SceneCard key={scene.id} scene={scene} urls={data.urls} onChange={onChange} />
           ))}
         </Card>
+
       </div>
 
       <div className="space-y-5">
