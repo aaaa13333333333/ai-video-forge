@@ -250,16 +250,95 @@ function Factory() {
               <Field label="Batch size">
                 <ChipGroup options={BATCH} value={batchSize} onChange={setBatchSize} />
               </Field>
-              <Button size="lg" className="w-full" disabled={batchRun.isPending} onClick={startBatch}>
-                {batchRun.isPending ? "Producing… this can take a minute" : `🚀 Produce ${batchSize}`}
+              <Field label="Render quality">
+                <ChipGroup options={QUALITY} value={quality} onChange={setQuality} />
+                <p className="text-xs text-muted-foreground">
+                  Draft is cheaper and faster — switch to final for the versions you publish.
+                </p>
+              </Field>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={batchRun.isPending || rendering}
+                onClick={startBatch}
+              >
+                {batchRun.isPending
+                  ? "Writing your batch…"
+                  : rendering
+                    ? "Rendering in progress…"
+                    : `🚀 Produce and render ${batchSize}`}
               </Button>
             </div>
           )}
         </Card>
 
         <div className="space-y-5">
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg">Render queue</h2>
+              {items.length ? (
+                <span className="text-xs text-muted-foreground">
+                  {done} of {items.length} done
+                </span>
+              ) : null}
+            </div>
+            {items.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No videos rendering. Produce a batch and every video renders here, up to three at a
+                time, each saved to your library when it finishes.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {items.map((item) => (
+                  <li key={item.jobId} className="rounded-xl border border-border p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <Link
+                        to="/project/$id"
+                        params={{ id: item.projectId }}
+                        className="truncate text-sm font-semibold hover:text-primary"
+                      >
+                        {item.title}
+                      </Link>
+                      <StatusPill
+                        status={
+                          item.status === "completed"
+                            ? "Rendered"
+                            : item.status === "failed"
+                              ? "Failed"
+                              : item.status === "queued"
+                                ? "Queued"
+                                : "Rendering"
+                        }
+                      />
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className={`h-full transition-all ${
+                          item.status === "failed" ? "bg-destructive" : "bg-primary"
+                        }`}
+                        style={{ width: `${item.status === "completed" ? 100 : item.progress}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{queueLabel(item)}</span>
+                      {item.url ? (
+                        <a
+                          href={item.url}
+                          download
+                          className="font-semibold text-primary underline"
+                        >
+                          Download
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
           <Card>
-            <h2 className="mb-4 text-lg">Production queue</h2>
+            <h2 className="mb-4 text-lg">Projects</h2>
             {batchRun.isPending && (
               <p className="mb-3 text-sm text-primary">Writing your batch — keep this page open.</p>
             )}
