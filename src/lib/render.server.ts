@@ -6,11 +6,20 @@
  * inside a single request. Several renders can be in flight at once, but the
  * number actually talking to the video provider is capped, because the provider
  * rate-limits concurrent video jobs per project.
+ *
+ * Full-length output: the provider can only keep extending one continuous clip
+ * up to a practical ceiling (both a payload size cap and a cumulative-length
+ * cap). Past that point the render starts a fresh SEGMENT and keeps going, so a
+ * script of any length renders completely. Every finished segment is stored, and
+ * the segments are joined into one deliverable file at the chosen resolution.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 export type Db = SupabaseClient<Database>;
+
+export type Quality = "draft" | "hd" | "full";
+export type Resolution = "360p" | "720p" | "1080p";
 
 export type RenderResult = {
   step?: number;
@@ -23,10 +32,24 @@ export type RenderResult = {
   resolution?: string;
   batch?: string;
   attempts?: number;
+  /** Finished segments, in order. One entry = one continuous provider clip. */
+  segments?: string[];
+  /** Seconds already inside the segment currently being extended. */
+  seg_seconds?: number;
 };
 
-export const MAX_SCENES = 5; // ~40s cumulative is the model's practical ceiling
+export const MAX_SCENES = 12; // full-length scripts, rendered as chained segments
 export const MAX_CONCURRENT_RENDERS = 3; // provider caps concurrent video jobs
+/** Extension sends the merged clip back to the provider; keep it under the body cap. */
+const EXTEND_MAX_BYTES = 40 * 1024 * 1024;
+/** Practical ceiling for one continuously extended clip. */
+const MAX_SEGMENT_SECONDS = 40;
+
+export function resolutionFor(quality: string | null | undefined): Resolution {
+  if (quality === "full") return "1080p";
+  if (quality === "draft") return "360p";
+  return "720p"; // "hd" and the legacy "final"
+}
 
 export function scenePrompt(
   scene: { visual?: string | null; camera?: string | null; narration?: string | null },
@@ -52,7 +75,7 @@ export async function buildRenderPlan({
 }: {
   supabase: Db;
   projectId: string;
-  quality: "draft" | "final";
+  quality: string;
 }) {
   const { data: project } = await supabase
     .from("projects")
@@ -76,7 +99,7 @@ export async function buildRenderPlan({
     aspectRatio: ((project.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16") as
       | "16:9"
       | "9:16",
-    resolution: (quality === "draft" ? "360p" : "720p") as "360p" | "720p",
+    resolution: resolutionFor(quality),
     steps: list.map((s, i) => scenePrompt(s, style, i === 0)),
     seconds: list.map((s) => {
       const raw = Math.round(Number(s.end_s) - Number(s.start_s));
@@ -107,7 +130,7 @@ export async function startRenderJob({
   supabase: Db;
   userId: string;
   projectId: string;
-  quality: "draft" | "final";
+  quality: string;
   batch?: string;
 }) {
   const { startVideoJob } = await import("./ai-providers.server");
@@ -136,6 +159,8 @@ export async function startRenderJob({
         gateway_id: id,
         quality,
         resolution: plan.resolution,
+        segments: [],
+        seg_seconds: plan.seconds[0] ?? 6,
         ...(batch ? { batch } : {}),
       },
     })
@@ -157,7 +182,7 @@ export async function queueRenderJob({
   supabase: Db;
   userId: string;
   projectId: string;
-  quality: "draft" | "final";
+  quality: string;
   batch: string;
 }) {
   const plan = await buildRenderPlan({ supabase, projectId, quality });
@@ -175,6 +200,8 @@ export async function queueRenderJob({
         seconds: plan.seconds,
         quality,
         resolution: plan.resolution,
+        segments: [],
+        seg_seconds: 0,
         batch,
       },
     })
@@ -190,6 +217,7 @@ export type AdvanceOutcome = {
   step: number;
   total: number;
   url?: string | null;
+  segments?: { path: string; url: string | null }[];
   error?: string;
 };
 
@@ -210,21 +238,23 @@ export async function activateQueuedJob({
       .select("format")
       .eq("id", job.project_id as string)
       .maybeSingle();
+    const firstSeconds = (result.seconds ?? [])[0] ?? 6;
     const { id, provider } = await startVideoJob({
       prompt: steps[0] as string,
-      seconds: (result.seconds ?? [])[0] ?? 6,
-      resolution: (result.resolution ?? "360p") as "360p" | "720p",
+      seconds: firstSeconds,
+      resolution: (result.resolution ?? "360p") as Resolution,
       aspectRatio: (project?.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16",
     });
-    await supabase
+    const { error } = await supabase
       .from("jobs")
       .update({
         status: "running",
         provider: provider.model,
         progress: 5,
-        result: { ...result, gateway_id: id, step: 0 },
+        result: { ...result, gateway_id: id, step: 0, seg_seconds: firstSeconds },
       })
       .eq("id", job.id);
+    if (error) throw new Error(error.message);
     return { status: "running", progress: 5, step: 0, total: steps.length || 1 };
   } catch (e) {
     const message = e instanceof Error ? e.message : "Could not start this render";
@@ -257,13 +287,22 @@ export async function advanceRenderJob({
     result: unknown;
   };
 }): Promise<AdvanceOutcome> {
-  const { getVideoJob, downloadVideo, startVideoExtension } = await import("./ai-providers.server");
-  const { uploadMedia, signedUrl } = await import("./storage.server");
+  const { getVideoJob, downloadVideo, startVideoExtension, startVideoJob } = await import(
+    "./ai-providers.server"
+  );
+  const { uploadMedia, signedUrl, signedUrls } = await import("./storage.server");
 
   const result = (job.result ?? {}) as RenderResult;
   const steps = result.steps ?? [];
   const step = result.step ?? 0;
   const total = steps.length || 1;
+  const resolution = (result.resolution ?? "360p") as Resolution;
+  const segments = result.segments ?? [];
+
+  const describeSegments = async (paths: string[]) => {
+    const urls = await signedUrls(paths);
+    return paths.map((p) => ({ path: p, url: urls[p] ?? null }));
+  };
 
   if (job.status === "completed") {
     return {
@@ -272,6 +311,7 @@ export async function advanceRenderJob({
       step: total,
       total,
       url: await signedUrl(result.video_path),
+      segments: await describeSegments(segments),
     };
   }
   if (job.status === "failed") {
@@ -296,56 +336,113 @@ export async function advanceRenderJob({
   const bytes = await downloadVideo(result.gateway_id);
   const isLast = step + 1 >= total;
 
+  // The clip finished by this hop is always stored, so nothing is ever lost.
+  const partPath = await uploadMedia({
+    userId,
+    path: `renders/${job.project_id}-seg${segments.length + 1}-${step + 1}.mp4`,
+    bytes,
+    contentType: "video/mp4",
+  });
+
   if (isLast) {
-    const path = await uploadMedia({
-      userId,
-      path: `renders/${job.project_id}-${Date.now()}.mp4`,
-      bytes,
-      contentType: "video/mp4",
-    });
+    const finalSegments = [...segments, partPath];
+    const singleFile = finalSegments.length === 1;
     await supabase
       .from("projects")
-      .update({ video_path: path, status: "Rendered" })
+      .update({
+        video_path: finalSegments[0] as string,
+        status: singleFile ? "Rendered" : "Rendered in parts",
+      })
       .eq("id", job.project_id as string);
-    await supabase.from("assets").insert({
-      user_id: userId,
-      project_id: job.project_id,
-      kind: "video",
-      name: "Final video",
-      path,
-      meta: { provider: job.provider, scenes: total, quality: result.quality ?? null },
-    });
+    await supabase.from("assets").insert(
+      finalSegments.map((path, i) => ({
+        user_id: userId,
+        project_id: job.project_id,
+        kind: "video",
+        name: singleFile ? "Final video" : `Final video — part ${i + 1}`,
+        path,
+        meta: {
+          provider: job.provider,
+          scenes: total,
+          quality: result.quality ?? null,
+          resolution,
+          part: i + 1,
+          parts: finalSegments.length,
+        },
+      })),
+    );
     await supabase
       .from("jobs")
       .update({
         status: "completed",
         progress: 100,
-        result: { ...result, step: total, video_path: path },
+        result: {
+          ...result,
+          step: total,
+          video_path: finalSegments[0],
+          segments: finalSegments,
+        },
       })
       .eq("id", job.id);
-    return { status: "completed", progress: 100, step: total, total, url: await signedUrl(path) };
+    return {
+      status: "completed",
+      progress: 100,
+      step: total,
+      total,
+      url: await signedUrl(finalSegments[0] as string),
+      segments: await describeSegments(finalSegments),
+    };
   }
 
-  // Keep the merged intermediate so a failed hop can be resumed, then extend it.
-  const mergedPath = await uploadMedia({
-    userId,
-    path: `renders/${job.project_id}-part${step + 1}.mp4`,
-    bytes,
-    contentType: "video/mp4",
-  });
-  const nextSeconds = (result.seconds ?? [])[step + 1] ?? 6;
-  const next = await startVideoExtension({
-    videoBytes: bytes,
-    prompt: steps[step + 1] as string,
-    seconds: Math.max(3, Math.min(10, nextSeconds)),
-    resolution: (result.resolution ?? "360p") as "360p" | "720p",
-  });
+  const nextSeconds = Math.max(3, Math.min(10, (result.seconds ?? [])[step + 1] ?? 6));
+  const segSeconds = result.seg_seconds ?? 0;
+  const canExtend =
+    bytes.length < EXTEND_MAX_BYTES && segSeconds + nextSeconds <= MAX_SEGMENT_SECONDS;
+
+  let nextId: string;
+  let nextSegments = segments;
+  let nextSegSeconds: number;
+  if (canExtend) {
+    const next = await startVideoExtension({
+      videoBytes: bytes,
+      prompt: steps[step + 1] as string,
+      seconds: nextSeconds,
+      resolution,
+    });
+    nextId = next.id;
+    nextSegSeconds = segSeconds + nextSeconds;
+  } else {
+    // This continuous clip is as long as the provider allows: bank it and
+    // start the next segment fresh, so long scripts still render fully.
+    const { data: project } = await supabase
+      .from("projects")
+      .select("format")
+      .eq("id", job.project_id as string)
+      .maybeSingle();
+    const next = await startVideoJob({
+      prompt: steps[step + 1] as string,
+      seconds: nextSeconds,
+      resolution,
+      aspectRatio: (project?.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16",
+    });
+    nextId = next.id;
+    nextSegments = [...segments, partPath];
+    nextSegSeconds = nextSeconds;
+  }
+
   const progress = Math.round(((step + 1) / total) * 100);
   await supabase
     .from("jobs")
     .update({
       progress,
-      result: { ...result, step: step + 1, gateway_id: next.id, merged_path: mergedPath },
+      result: {
+        ...result,
+        step: step + 1,
+        gateway_id: nextId,
+        merged_path: partPath,
+        segments: nextSegments,
+        seg_seconds: nextSegSeconds,
+      },
     })
     .eq("id", job.id);
 
