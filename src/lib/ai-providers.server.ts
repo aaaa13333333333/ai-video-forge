@@ -85,7 +85,7 @@ function isTerminal(error: unknown) {
 async function withFallback<T>(
   capability: Capability,
   run: (provider: ProviderEntry) => Promise<T>,
-  opts: { preferDraft?: boolean } = {},
+  opts: { preferDraft?: boolean | undefined } = {},
 ): Promise<{ result: T; provider: ProviderEntry }> {
   const list = [...PROVIDERS[capability]].sort((a, b) =>
     opts.preferDraft ? Number(!!b.draft) - Number(!!a.draft) : 0,
@@ -122,7 +122,7 @@ export async function generateJson<T>({
   capability?: Capability;
   preferDraft?: boolean;
 }): Promise<{ data: T; provider: ProviderEntry }> {
-  const { result, provider } = await withFallback(
+  const { result, provider } = await withFallback<T>(
     capability,
     async (p) => {
       const res = await gatewayFetch("/chat/completions", {
