@@ -192,11 +192,11 @@ function Factory() {
             {batchRun.isPending && (
               <p className="mb-3 text-sm text-primary">Writing your batch — keep this page open.</p>
             )}
-            {(queue.data?.projects ?? []).length === 0 ? (
+            {(queue.data ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing produced yet.</p>
             ) : (
               <ul className="space-y-2">
-                {(queue.data?.projects ?? []).slice(0, 12).map((p) => (
+                {(queue.data ?? []).slice(0, 12).map((p) => (
                   <li key={p.id as string}>
                     <Link
                       to="/project/$id"
