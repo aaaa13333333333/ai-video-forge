@@ -139,7 +139,7 @@ export const getRenderState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ projectId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { signedUrl } = await import("./storage.server");
+    const { signedUrl, signedUrls } = await import("./storage.server");
     const { data: job } = await context.supabase
       .from("jobs")
       .select("*")
@@ -154,6 +154,8 @@ export const getRenderState = createServerFn({ method: "POST" })
       .eq("id", data.projectId)
       .maybeSingle();
     const result = (job?.result ?? {}) as RenderResult;
+    const segmentPaths = result.segments ?? [];
+    const segmentUrls = await signedUrls(segmentPaths);
     return {
       job: job
         ? {
@@ -163,11 +165,15 @@ export const getRenderState = createServerFn({ method: "POST" })
             error: job.error as string | null,
             step: result.step ?? 0,
             total: (result.steps ?? []).length,
+            resolution: result.resolution ?? null,
+            quality: result.quality ?? null,
           }
         : null,
+      segments: segmentPaths.map((p) => ({ path: p, url: segmentUrls[p] ?? null })),
       url: await signedUrl(project?.video_path ?? null),
     };
   });
+
 
 /**
  * Content Factory: queue a whole batch of videos for rendering at once.
