@@ -891,19 +891,27 @@ function RenderPanel({
         <Button variant="outline" onClick={exportTimeline} disabled={busy}>
           {exporting ? "Recording…" : "⬇ Export timeline"}
         </Button>
+        {parts.length > 1 ? (
+          <Button variant="outline" onClick={joinParts} disabled={busy}>
+            {exporting ? "Joining…" : `🔗 Join ${parts.length} parts into one video`}
+          </Button>
+        ) : null}
         <div className="flex gap-1 text-xs">
-          {(["draft", "final"] as const).map((q) => (
+          {(["draft", "hd", "full"] as const).map((q) => (
             <button
               key={q}
               onClick={() => setQuality(q)}
               className={`rounded-full px-3 py-1 ${
-                quality === q ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+                quality === q
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground"
               }`}
             >
-              {q === "draft" ? "Draft 360p" : "Final 720p"}
+              {q === "draft" ? "Draft 360p" : q === "hd" ? "HD 720p" : "Full 1080p"}
             </button>
           ))}
         </div>
+
       </div>
       {busy || progress > 0 ? (
         <div className="space-y-1">
