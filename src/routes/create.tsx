@@ -9,6 +9,9 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { generateScript } from "@/lib/studio.functions";
 
 export const Route = createFileRoute("/create")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    template: typeof search["template"] === "string" ? (search["template"] as string) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "AI Video Maker — Idea to Finished Video | Mr Clipper" },
