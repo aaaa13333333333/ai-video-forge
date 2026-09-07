@@ -17,7 +17,12 @@ import {
   pollSceneVideo,
 } from "@/lib/studio.functions";
 import { analyzeSource, generateClipThumbnail } from "@/lib/clipper.functions";
-import { startFinalRender, pollFinalRender, attachRenderedVideo, getRenderState } from "@/lib/render.functions";
+import {
+  startFinalRender,
+  pollFinalRender,
+  attachRenderedVideo,
+  getRenderState,
+} from "@/lib/render.functions";
 import {
   renderSegment,
   renderTimeline,
@@ -39,7 +44,10 @@ export const Route = createFileRoute("/project/$id")({
           "Edit the script, generate scene visuals, voiceover, AI clips and thumbnails, then export your video.",
       },
       { property: "og:title", content: "Project workspace — Mr Clipper" },
-      { property: "og:description", content: "Script, scenes, voice, visuals and export in one place." },
+      {
+        property: "og:description",
+        content: "Script, scenes, voice, visuals and export in one place.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -119,7 +127,8 @@ function StudioWorkspace({
 
   const [thumbUrls, setThumbUrls] = useState<string[]>([]);
   const [audioUrl, setAudioUrl] = useState<string | null>(
-    (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ?? null,
+    (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ??
+      null,
   );
 
   const saving = useMutation({
@@ -186,7 +195,11 @@ function StudioWorkspace({
             <Button onClick={() => saving.mutate()} disabled={saving.isPending}>
               Save script
             </Button>
-            <Button variant="outline" onClick={() => regenerating.mutate()} disabled={regenerating.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => regenerating.mutate()}
+              disabled={regenerating.isPending}
+            >
               {regenerating.isPending ? "Rewriting…" : "Regenerate"}
             </Button>
             <Button variant="ghost" onClick={() => voicing.mutate()} disabled={voicing.isPending}>
@@ -218,7 +231,6 @@ function StudioWorkspace({
           onChange={onChange}
         />
 
-
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Scenes</h2>
@@ -228,7 +240,6 @@ function StudioWorkspace({
             <SceneCard key={scene.id} scene={scene} urls={data.urls} onChange={onChange} />
           ))}
         </Card>
-
       </div>
 
       <div className="space-y-5">
@@ -385,7 +396,12 @@ function SceneCard({
         <strong className="text-foreground">Narration:</strong> “{scene.narration}”
       </p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {[scene.transition, scene.camera, scene.overlay ? `Overlay: ${scene.overlay}` : null, scene.media_source]
+        {[
+          scene.transition,
+          scene.camera,
+          scene.overlay ? `Overlay: ${scene.overlay}` : null,
+          scene.media_source,
+        ]
           .filter(Boolean)
           .map((t) => (
             <span key={t as string} className="rounded-full bg-surface-2 px-2.5 py-1">
@@ -452,7 +468,12 @@ function ClipperWorkspace({
       <div className="space-y-5">
         <Card className="space-y-4">
           {sourceUrl && data.project.source_path ? (
-            <video ref={videoRef} src={sourceUrl} controls className="w-full rounded-lg bg-surface-2" />
+            <video
+              ref={videoRef}
+              src={sourceUrl}
+              controls
+              className="w-full rounded-lg bg-surface-2"
+            />
           ) : (
             <p className="text-sm text-muted-foreground">
               Source: {data.project.source_url ?? "not set"}
@@ -601,7 +622,10 @@ function FinalPreview({
 
   const loop = () => {
     const audio = audioRef.current;
-    const t = audio && !audio.paused ? audio.currentTime : (performance.now() - startedAt.current) / 1000 + offset.current;
+    const t =
+      audio && !audio.paused
+        ? audio.currentTime
+        : (performance.now() - startedAt.current) / 1000 + offset.current;
     if (t >= total) {
       stop(0);
       return;
@@ -667,7 +691,11 @@ function FinalPreview({
             className="h-full w-full object-cover"
           />
         ) : currentImage ? (
-          <img src={currentImage} alt={current?.visual ?? ""} className="h-full w-full object-cover" />
+          <img
+            src={currentImage}
+            alt={current?.visual ?? ""}
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
             {hasMedia
@@ -692,7 +720,9 @@ function FinalPreview({
       </div>
 
       <div className="flex items-center gap-3">
-        <Button onClick={() => (playing ? stop() : play())}>{playing ? "❚❚ Pause" : "▶ Play"}</Button>
+        <Button onClick={() => (playing ? stop() : play())}>
+          {playing ? "❚❚ Pause" : "▶ Play"}
+        </Button>
         <input
           type="range"
           min={0}
@@ -785,7 +815,6 @@ function RenderPanel({
       alive = false;
     };
   }, [id, state]);
-
 
   useEffect(() => {
     if (!jobId) return;
@@ -930,7 +959,6 @@ function RenderPanel({
 
   const busy = !!jobId || exporting;
 
-
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between">
@@ -968,7 +996,6 @@ function RenderPanel({
             </button>
           ))}
         </div>
-
       </div>
       {busy || progress > 0 ? (
         <div className="space-y-1">

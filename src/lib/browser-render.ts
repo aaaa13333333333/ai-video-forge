@@ -46,7 +46,6 @@ export function pickMimeType() {
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
-
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
   const words = text.split(/\s+/);
   const lines: string[] = [];
@@ -111,7 +110,6 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
   canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
-
 
   video.currentTime = opts.start;
   await new Promise<void>((resolve) => {
