@@ -262,6 +262,47 @@ export async function startVideoJob({
   return { id: result, provider };
 }
 
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Continues an already generated MP4 with new seconds of footage.
+ * Only the latest-generation model supports this, so no provider fallback:
+ * the finished job returns the FULL merged video (source + new seconds).
+ */
+export async function startVideoExtension({
+  videoBytes,
+  prompt,
+  seconds = 8,
+  resolution = "720p",
+}: {
+  videoBytes: Uint8Array;
+  prompt: string;
+  seconds?: number;
+  resolution?: "360p" | "720p" | "1080p";
+}): Promise<{ id: string; provider: ProviderEntry }> {
+  const provider =
+    PROVIDERS.video.find((p) => p.model.includes("omni")) ?? (PROVIDERS.video[0] as ProviderEntry);
+  const res = await gatewayFetch("/videos", {
+    model: provider.model,
+    input: [
+      { type: "text", text: prompt },
+      { type: "video", data: toBase64(videoBytes), mime_type: "video/mp4" },
+    ],
+    response_format: { type: "video", resolution, duration: `${seconds}s` },
+    generation_config: { video_config: { task: "extend" } },
+  });
+  const json = (await res.json()) as { id?: string };
+  if (!json.id) throw new Error("Video provider returned no job id");
+  return { id: json.id, provider };
+}
+
 export async function getVideoJob(id: string) {
   const res = await fetch(`${GATEWAY}/videos/${id}`, {
     headers: { Authorization: `Bearer ${apiKey()}` },

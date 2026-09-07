@@ -144,6 +144,7 @@ export type Database = {
           thumbnail_path: string | null
           title: string | null
           user_id: string
+          video_path: string | null
         }
         Insert: {
           captions?: Json
@@ -161,6 +162,7 @@ export type Database = {
           thumbnail_path?: string | null
           title?: string | null
           user_id: string
+          video_path?: string | null
         }
         Update: {
           captions?: Json
@@ -178,6 +180,7 @@ export type Database = {
           thumbnail_path?: string | null
           title?: string | null
           user_id?: string
+          video_path?: string | null
         }
         Relationships: [
           {
@@ -284,6 +287,7 @@ export type Database = {
           tone: string | null
           updated_at: string
           user_id: string
+          video_path: string | null
           voice: string | null
         }
         Insert: {
@@ -309,6 +313,7 @@ export type Database = {
           tone?: string | null
           updated_at?: string
           user_id: string
+          video_path?: string | null
           voice?: string | null
         }
         Update: {
@@ -334,6 +339,7 @@ export type Database = {
           tone?: string | null
           updated_at?: string
           user_id?: string
+          video_path?: string | null
           voice?: string | null
         }
         Relationships: []
