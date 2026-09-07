@@ -288,7 +288,11 @@ function SceneCard({
   const [status, setStatus] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => timer.current && clearTimeout(timer.current), []);
+  useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
 
   const makeImage = useMutation({
     mutationFn: () => visual({ data: { sceneId: scene.id, quality: "draft" } }),
