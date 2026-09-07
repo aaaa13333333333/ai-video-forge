@@ -36,12 +36,15 @@ export const saveBrandKit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => BrandSchema.parse(data))
   .handler(async ({ data, context }) => {
+    const clean: Record<string, string | number> = { user_id: context.userId };
+    for (const [k, v] of Object.entries(data)) if (v !== undefined) clean[k] = v;
     const { data: kit, error } = await context.supabase
       .from("brand_kits")
-      .upsert({ user_id: context.userId, ...data }, { onConflict: "user_id" })
+      .upsert(clean, { onConflict: "user_id" })
       .select()
       .single();
     if (error) throw new Error(error.message);
+
 
     if (data.logo_path) {
       const { data: existing } = await context.supabase
