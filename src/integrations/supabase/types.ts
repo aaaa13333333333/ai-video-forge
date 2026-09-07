@@ -61,6 +61,72 @@ export type Database = {
           },
         ]
       }
+      brand_kits: {
+        Row: {
+          brand_name: string | null
+          caption_font: string | null
+          caption_style: string | null
+          created_at: string
+          default_platform: string | null
+          default_style: string | null
+          default_voice: string | null
+          display_font: string | null
+          id: string
+          intro_text: string | null
+          logo_path: string | null
+          meta: Json
+          outro_text: string | null
+          primary_color: string | null
+          secondary_color: string | null
+          updated_at: string
+          user_id: string
+          watermark_opacity: number | null
+          watermark_position: string | null
+        }
+        Insert: {
+          brand_name?: string | null
+          caption_font?: string | null
+          caption_style?: string | null
+          created_at?: string
+          default_platform?: string | null
+          default_style?: string | null
+          default_voice?: string | null
+          display_font?: string | null
+          id?: string
+          intro_text?: string | null
+          logo_path?: string | null
+          meta?: Json
+          outro_text?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          updated_at?: string
+          user_id: string
+          watermark_opacity?: number | null
+          watermark_position?: string | null
+        }
+        Update: {
+          brand_name?: string | null
+          caption_font?: string | null
+          caption_style?: string | null
+          created_at?: string
+          default_platform?: string | null
+          default_style?: string | null
+          default_voice?: string | null
+          display_font?: string | null
+          id?: string
+          intro_text?: string | null
+          logo_path?: string | null
+          meta?: Json
+          outro_text?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          updated_at?: string
+          user_id?: string
+          watermark_opacity?: number | null
+          watermark_position?: string | null
+        }
+        Relationships: []
+      }
       clips: {
         Row: {
           captions: Json
@@ -330,6 +396,72 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "scenes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scheduled_posts: {
+        Row: {
+          campaign: string | null
+          clip_id: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          platform: string
+          project_id: string | null
+          scheduled_for: string
+          scheduled_time: string | null
+          series: string | null
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          campaign?: string | null
+          clip_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          platform?: string
+          project_id?: string | null
+          scheduled_for: string
+          scheduled_time?: string | null
+          series?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign?: string | null
+          clip_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          platform?: string
+          project_id?: string | null
+          scheduled_for?: string
+          scheduled_time?: string | null
+          series?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_posts_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "clips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_posts_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
