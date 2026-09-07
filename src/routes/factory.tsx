@@ -42,6 +42,14 @@ const IDEA_COUNTS = ["5 ideas", "10 ideas", "25 ideas"] as const;
 const BATCH = ["3 videos", "5 videos", "10 videos"] as const;
 const PLATFORMS = ["TikTok", "YouTube Shorts", "Instagram Reels", "YouTube", "LinkedIn"] as const;
 const STYLES = ["Motivational", "Educational", "Viral Social", "Faceless", "Cinematic", "News"] as const;
+const QUALITY = ["Draft 360p", "Final 720p"] as const;
+
+function queueLabel(item: QueueItem) {
+  if (item.status === "completed") return "Saved to library";
+  if (item.status === "failed") return item.error ?? "Failed";
+  if (item.status === "queued") return "Waiting for a slot";
+  return `Rendering scene ${item.step + 1} of ${item.total || 1}`;
+}
 
 function Factory() {
   const makeIdeas = useServerFn(generateIdeas);
