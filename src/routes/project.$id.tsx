@@ -798,11 +798,20 @@ function RenderPanel({
           setProgress(100);
           setStage("Done");
           setVideoUrl(r.url ?? null);
+          const segs = (r.segments ?? [])
+            .map((s: { url: string | null }) => s.url)
+            .filter((u): u is string => !!u);
+          setParts(segs);
           setJobId(null);
-          toast.success("Your video is rendered");
+          toast.success(
+            segs.length > 1
+              ? `Rendered in ${segs.length} parts — join them into one video`
+              : "Your video is rendered",
+          );
           onChange();
           return;
         }
+
         if (r.status === "failed") {
           setJobId(null);
           setStage("");
