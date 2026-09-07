@@ -187,7 +187,7 @@ export const startBatchRender = createServerFn({ method: "POST" })
     z
       .object({
         projectIds: z.array(z.string().uuid()).min(1).max(10),
-        quality: z.enum(["draft", "final"]).default("draft"),
+        quality: QUALITY,
       })
       .parse(data),
   )
