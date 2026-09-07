@@ -104,11 +104,14 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
 
   const duration = Math.max(0.5, Math.min(opts.end, video.duration || opts.end) - opts.start);
   const vertical = opts.vertical !== false;
+  const resolution = opts.resolution ?? "1080p";
+  const size = frameSize(vertical, resolution);
   const canvas = document.createElement("canvas");
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
+
 
   video.currentTime = opts.start;
   await new Promise<void>((resolve) => {
