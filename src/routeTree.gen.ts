@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClipperRouteImport } from './routes/clipper'
+import { Route as CreateRouteImport } from './routes/create'
 import { Route as FactoryRouteImport } from './routes/factory'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const ClipperRoute = ClipperRouteImport.update({
   path: '/clipper',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreateRoute = CreateRouteImport.update({
+  id: '/create',
+  path: '/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FactoryRoute = FactoryRouteImport.update({
   id: '/factory',
   path: '/factory',
@@ -32,30 +38,34 @@ const FactoryRoute = FactoryRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clipper': typeof ClipperRoute
+  '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clipper': typeof ClipperRoute
+  '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/clipper': typeof ClipperRoute
+  '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/clipper' | '/factory'
+  fullPaths: '/' | '/clipper' | '/create' | '/factory'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/clipper' | '/factory'
-  id: '__root__' | '/' | '/clipper' | '/factory'
+  to: '/' | '/clipper' | '/create' | '/factory'
+  id: '__root__' | '/' | '/clipper' | '/create' | '/factory'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClipperRoute: typeof ClipperRoute
+  CreateRoute: typeof CreateRoute
   FactoryRoute: typeof FactoryRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClipperRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/create': {
+      id: '/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/factory': {
       id: '/factory'
       path: '/factory'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClipperRoute: ClipperRoute,
+  CreateRoute: CreateRoute,
   FactoryRoute: FactoryRoute,
 }
 export const routeTree = rootRouteImport
