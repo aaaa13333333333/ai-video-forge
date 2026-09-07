@@ -24,6 +24,8 @@ type RenderResult = {
   merged_path?: string;
   video_path?: string;
   resolution?: string;
+  batch?: string;
+  attempts?: number;
 };
 
 const MAX_SCENES = 5; // ~40s cumulative is the model's practical ceiling
