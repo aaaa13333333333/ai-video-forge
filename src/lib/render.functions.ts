@@ -24,6 +24,8 @@ type RenderResult = {
   merged_path?: string;
   video_path?: string;
   resolution?: string;
+  batch?: string;
+  attempts?: number;
 };
 
 const MAX_SCENES = 5; // ~40s cumulative is the model's practical ceiling
@@ -302,4 +304,191 @@ export const getRenderState = createServerFn({ method: "POST" })
         : null,
       url: await signedUrl(project?.video_path ?? null),
     };
+  });
+
+/**
+ * Content Factory: queue a whole batch of videos for rendering at once.
+ * Every video gets its own job row, so the queue survives reloads. The number
+ * of renders actually talking to the provider at the same time is capped,
+ * because the provider rate-limits concurrent video jobs.
+ */
+export const startBatchRender = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        projectIds: z.array(z.string().uuid()).min(1).max(10),
+        quality: z.enum(["draft", "final"]).default("draft"),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { queueRenderJob, hasActiveRender } = await import("./render.server");
+    const batch = `batch-${Date.now()}`;
+    const queued: string[] = [];
+    const skipped: { projectId: string; reason: string }[] = [];
+
+    for (const projectId of data.projectIds) {
+      try {
+        if (await hasActiveRender(context.supabase, projectId)) {
+          skipped.push({ projectId, reason: "Already rendering" });
+          continue;
+        }
+        await queueRenderJob({
+          supabase: context.supabase,
+          userId: context.userId,
+          projectId,
+          quality: data.quality,
+          batch,
+        });
+        queued.push(projectId);
+      } catch (e) {
+        skipped.push({
+          projectId,
+          reason: e instanceof Error ? e.message : "Could not queue this video",
+        });
+      }
+    }
+
+    if (!queued.length && skipped.length) {
+      throw new Error(skipped[0]?.reason ?? "Nothing could be queued");
+    }
+    return { batch, queued: queued.length, skipped };
+  });
+
+/**
+ * Advances the whole batch by one hop: every running render moves forward in
+ * parallel, and queued renders start as soon as a slot frees up.
+ */
+export const tickBatchRender = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ batch: z.string().min(3).max(64) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { advanceRenderJob, activateQueuedJob, MAX_CONCURRENT_RENDERS } = await import(
+      "./render.server"
+    );
+    const { signedUrl } = await import("./storage.server");
+
+    const { data: jobs } = await context.supabase
+      .from("jobs")
+      .select("*")
+      .eq("type", "FINAL_RENDER")
+      .eq("user_id", context.userId)
+      .eq("result->>batch", data.batch)
+      .order("created_at");
+
+    const list = jobs ?? [];
+    const running = list.filter((j) => j.status === "running");
+    const queued = list.filter((j) => j.status === "queued");
+
+    // Move every in-flight render forward at the same time.
+    await Promise.all(
+      running.map((job) =>
+        advanceRenderJob({
+          supabase: context.supabase,
+          userId: context.userId,
+          job: job as never,
+        }).catch(() => null),
+      ),
+    );
+
+    // Then fill any free provider slots with queued renders.
+    const { data: stillRunning } = await context.supabase
+      .from("jobs")
+      .select("id")
+      .eq("type", "FINAL_RENDER")
+      .eq("user_id", context.userId)
+      .eq("result->>batch", data.batch)
+      .eq("status", "running");
+    const slots = Math.max(0, MAX_CONCURRENT_RENDERS - (stillRunning?.length ?? 0));
+    if (slots > 0 && queued.length) {
+      await Promise.all(
+        queued.slice(0, slots).map((job) =>
+          activateQueuedJob({ supabase: context.supabase, job: job as never }).catch(() => null),
+        ),
+      );
+    }
+
+    // Report the queue back to the UI.
+    const { data: fresh } = await context.supabase
+      .from("jobs")
+      .select("*, projects(title, video_path)")
+      .eq("type", "FINAL_RENDER")
+      .eq("user_id", context.userId)
+      .eq("result->>batch", data.batch)
+      .order("created_at");
+
+    const items = await Promise.all(
+      (fresh ?? []).map(async (job) => {
+        const result = (job.result ?? {}) as RenderResult;
+        const project = job.projects as { title: string | null; video_path: string | null } | null;
+        return {
+          jobId: job.id as string,
+          projectId: job.project_id as string,
+          title: project?.title ?? "Untitled video",
+          status: job.status as string,
+          progress: (job.progress ?? 0) as number,
+          step: result.step ?? 0,
+          total: (result.steps ?? []).length,
+          error: job.error as string | null,
+          url: job.status === "completed" ? await signedUrl(project?.video_path ?? null) : null,
+        };
+      }),
+    );
+
+    const done = items.every((i) => i.status === "completed" || i.status === "failed");
+    return { items, done };
+  });
+
+/** Latest batch queue for this user, so the factory page can resume after a reload. */
+export const getRenderQueue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ batch: z.string().min(3).max(64).optional() }).parse(data ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { signedUrl } = await import("./storage.server");
+    let batch = data.batch ?? null;
+    if (!batch) {
+      const { data: latest } = await context.supabase
+        .from("jobs")
+        .select("result")
+        .eq("type", "FINAL_RENDER")
+        .eq("user_id", context.userId)
+        .not("result->>batch", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      batch = ((latest?.result ?? {}) as RenderResult).batch ?? null;
+    }
+    if (!batch) return { batch: null, items: [], done: true };
+
+    const { data: jobs } = await context.supabase
+      .from("jobs")
+      .select("*, projects(title, video_path)")
+      .eq("type", "FINAL_RENDER")
+      .eq("user_id", context.userId)
+      .eq("result->>batch", batch)
+      .order("created_at");
+
+    const items = await Promise.all(
+      (jobs ?? []).map(async (job) => {
+        const result = (job.result ?? {}) as RenderResult;
+        const project = job.projects as { title: string | null; video_path: string | null } | null;
+        return {
+          jobId: job.id as string,
+          projectId: job.project_id as string,
+          title: project?.title ?? "Untitled video",
+          status: job.status as string,
+          progress: (job.progress ?? 0) as number,
+          step: result.step ?? 0,
+          total: (result.steps ?? []).length,
+          error: job.error as string | null,
+          url: job.status === "completed" ? await signedUrl(project?.video_path ?? null) : null,
+        };
+      }),
+    );
+    return { batch, items, done: items.every((i) => i.status === "completed" || i.status === "failed") };
   });
