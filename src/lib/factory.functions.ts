@@ -68,34 +68,34 @@ export const batchGenerate = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => BatchSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { createScriptProject } = await import("./script.server");
-    const results: { idea: string; projectId?: string; title?: string; error?: string }[] = [];
+    const settled = await Promise.all(
+      data.ideas.map(async (idea) => {
+        try {
+          const r = await createScriptProject({
+            supabase: context.supabase,
+            userId: context.userId,
+            brief: {
+              prompt: idea,
+              mode: "Idea to Video",
+              platform: data.platform,
+              format: data.format,
+              length: data.length,
+              style: data.style,
+              voice: data.voice,
+              tone: data.tone,
+              language: data.language,
+              captionStyle: data.captionStyle,
+              music: data.music,
+              series: data.series,
+            },
+            extraMeta: { source: "content-factory" },
+          });
+          return { idea, projectId: r.projectId, title: r.title };
+        } catch (e) {
+          return { idea, error: e instanceof Error ? e.message : "Generation failed" };
+        }
+      }),
+    );
 
-    for (const idea of data.ideas) {
-      try {
-        const r = await createScriptProject({
-          supabase: context.supabase,
-          userId: context.userId,
-          brief: {
-            prompt: idea,
-            mode: "Idea to Video",
-            platform: data.platform,
-            format: data.format,
-            length: data.length,
-            style: data.style,
-            voice: data.voice,
-            tone: data.tone,
-            language: data.language,
-            captionStyle: data.captionStyle,
-            music: data.music,
-            series: data.series,
-          },
-          extraMeta: { source: "content-factory" },
-        });
-        results.push({ idea, projectId: r.projectId, title: r.title });
-      } catch (e) {
-        results.push({ idea, error: e instanceof Error ? e.message : "Generation failed" });
-      }
-    }
-
-    return { results };
+    return { results: settled };
   });
