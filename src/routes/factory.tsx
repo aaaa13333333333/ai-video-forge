@@ -257,8 +257,9 @@ function Factory() {
               <Field label="Render quality">
                 <ChipGroup options={QUALITY} value={quality} onChange={setQuality} />
                 <p className="text-xs text-muted-foreground">
-                  Draft is cheaper and faster — switch to final for the versions you publish.
+                  Draft is cheapest for checking ideas. Full 1080p is the version you publish.
                 </p>
+
               </Field>
               <Button
                 size="lg"
