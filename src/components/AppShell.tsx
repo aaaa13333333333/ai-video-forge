@@ -7,6 +7,7 @@ const NAV = [
   { to: "/clipper", label: "AI Clipper" },
   { to: "/factory", label: "Content Factory" },
   { to: "/projects", label: "Projects" },
+  { to: "/library", label: "Library" },
   { to: "/templates", label: "Templates" },
   { to: "/brand-kit", label: "Brand Kit" },
   { to: "/calendar", label: "Content Calendar" },

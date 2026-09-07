@@ -11,15 +11,18 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BillingRouteImport } from './routes/billing'
 import { Route as BrandKitRouteImport } from './routes/brand-kit'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as ClipperRouteImport } from './routes/clipper'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as FactoryRouteImport } from './routes/factory'
+import { Route as LibraryRouteImport } from './routes/library'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as ProjectIdRouteImport } from './routes/project.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AnalyticsRoute = AnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillingRoute = BillingRouteImport.update({
@@ -61,6 +69,11 @@ const FactoryRoute = FactoryRouteImport.update({
   path: '/factory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -76,101 +89,127 @@ const TemplatesRoute = TemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectIdRoute = ProjectIdRouteImport.update({
+  id: '/project/$id',
+  path: '/project/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/auth': typeof AuthRoute
   '/billing': typeof BillingRoute
   '/brand-kit': typeof BrandKitRoute
   '/calendar': typeof CalendarRoute
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
+  '/project/$id': typeof ProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/auth': typeof AuthRoute
   '/billing': typeof BillingRoute
   '/brand-kit': typeof BrandKitRoute
   '/calendar': typeof CalendarRoute
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
+  '/project/$id': typeof ProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/auth': typeof AuthRoute
   '/billing': typeof BillingRoute
   '/brand-kit': typeof BrandKitRoute
   '/calendar': typeof CalendarRoute
   '/clipper': typeof ClipperRoute
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
+  '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/templates': typeof TemplatesRoute
+  '/project/$id': typeof ProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/analytics'
+    | '/auth'
     | '/billing'
     | '/brand-kit'
     | '/calendar'
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
+    | '/project/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/analytics'
+    | '/auth'
     | '/billing'
     | '/brand-kit'
     | '/calendar'
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
+    | '/project/$id'
   id:
     | '__root__'
     | '/'
     | '/analytics'
+    | '/auth'
     | '/billing'
     | '/brand-kit'
     | '/calendar'
     | '/clipper'
     | '/create'
     | '/factory'
+    | '/library'
     | '/projects'
     | '/settings'
     | '/templates'
+    | '/project/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  AuthRoute: typeof AuthRoute
   BillingRoute: typeof BillingRoute
   BrandKitRoute: typeof BrandKitRoute
   CalendarRoute: typeof CalendarRoute
   ClipperRoute: typeof ClipperRoute
   CreateRoute: typeof CreateRoute
   FactoryRoute: typeof FactoryRoute
+  LibraryRoute: typeof LibraryRoute
   ProjectsRoute: typeof ProjectsRoute
   SettingsRoute: typeof SettingsRoute
   TemplatesRoute: typeof TemplatesRoute
+  ProjectIdRoute: typeof ProjectIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -187,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/billing': {
@@ -231,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FactoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects': {
       id: '/projects'
       path: '/projects'
@@ -252,21 +305,31 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project/$id': {
+      id: '/project/$id'
+      path: '/project/$id'
+      fullPath: '/project/$id'
+      preLoaderRoute: typeof ProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
+  AuthRoute: AuthRoute,
   BillingRoute: BillingRoute,
   BrandKitRoute: BrandKitRoute,
   CalendarRoute: CalendarRoute,
   ClipperRoute: ClipperRoute,
   CreateRoute: CreateRoute,
   FactoryRoute: FactoryRoute,
+  LibraryRoute: LibraryRoute,
   ProjectsRoute: ProjectsRoute,
   SettingsRoute: SettingsRoute,
   TemplatesRoute: TemplatesRoute,
+  ProjectIdRoute: ProjectIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
