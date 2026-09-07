@@ -874,7 +874,46 @@ function RenderPanel({
     }
   };
 
+  /** Long videos come back as parts; this records them into one finished file. */
+  const joinParts = async () => {
+    if (!user || parts.length < 2) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    setExporting(true);
+    setStage("Joining your parts into one video");
+    try {
+      const { blob, ext } = await joinSegments({
+        urls: parts,
+        vertical,
+        resolution: quality === "draft" ? "720p" : "1080p",
+        onProgress: (f) => setProgress(Math.round(f * 100)),
+      });
+      const path = await uploadRendered({
+        supabase: supabase as never,
+        userId: user.id,
+        blob,
+        ext,
+        prefix: `full-${id}`,
+      });
+      const saved = await attach({
+        data: { path, projectId: id, name: "Full video", seconds: undefined },
+      });
+      setVideoUrl(saved.url);
+      setProgress(100);
+      setStage("Done");
+      toast.success("Full video saved to your library");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not join the parts");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const busy = !!jobId || exporting;
+
 
   return (
     <Card className="space-y-4">
