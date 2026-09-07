@@ -1,5 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { StubPage } from "@/components/StubPage";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppShell, PageHead } from "@/components/AppShell";
+import { Card } from "@/components/ui-kit";
+import { TEMPLATES } from "@/lib/templates";
 
 export const Route = createFileRoute("/templates")({
   head: () => ({
@@ -16,19 +18,44 @@ export const Route = createFileRoute("/templates")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => (
-    <StubPage
-      eyebrow="Templates"
-      title="Start from a recipe"
-      subtitle="Each template presets the style, captions, voice, pacing and music."
-      items={[
-        { t: "Faceless explainer", d: "Narration + B-roll + bold captions" },
-        { t: "Podcast clip pack", d: "Speaker tracking, split screen, dynamic zoom" },
-        { t: "Product promo", d: "Product shots, luxury pacing, CTA end card" },
-        { t: "Listicle", d: "Numbered beats with fast cuts" },
-        { t: "Cinematic motivation", d: "Deep voice, slow push-ins, orchestral bed" },
-        { t: "News brief", d: "Headline overlays, neutral tone" },
-      ]}
-    />
-  ),
+  component: Templates,
 });
+
+function Templates() {
+  return (
+    <AppShell>
+      <PageHead
+        eyebrow="Templates"
+        title="Start from a recipe"
+        subtitle="Each template presets the platform, format, length, style, voice, captions and music — you only add the topic."
+      />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {TEMPLATES.map((t) => (
+          <Card key={t.slug} className="flex flex-col gap-3">
+            <div className="text-3xl">{t.emoji}</div>
+            <div>
+              <h2 className="text-lg">{t.name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
+            </div>
+            <ul className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+              {[t.platform, t.format, t.length, t.style, t.captionStyle, `${t.music} music`].map(
+                (chip) => (
+                  <li key={chip} className="rounded-full border border-border px-2 py-0.5">
+                    {chip}
+                  </li>
+                ),
+              )}
+            </ul>
+            <Link
+              to="/create"
+              search={{ template: t.slug }}
+              className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110"
+            >
+              Use this template →
+            </Link>
+          </Card>
+        ))}
+      </div>
+    </AppShell>
+  );
+}
