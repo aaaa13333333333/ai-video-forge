@@ -848,8 +848,10 @@ function RenderPanel({
       const { blob, ext } = await renderTimeline({
         scenes: list,
         vertical,
+        resolution: quality === "draft" ? "720p" : "1080p",
         onProgress: (f) => setProgress(Math.round(f * 100)),
       });
+
       const path = await uploadRendered({
         supabase: supabase as never,
         userId: user.id,
