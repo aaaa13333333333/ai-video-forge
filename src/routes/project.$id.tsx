@@ -202,6 +202,16 @@ function StudioWorkspace({
           />
         </Card>
 
+        <RenderPanel
+          id={id}
+          scenes={data.scenes}
+          urls={data.urls}
+          audioUrl={audioUrl}
+          vertical={(data.project.format ?? "").includes("9:16")}
+          onChange={onChange}
+        />
+
+
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Scenes</h2>
