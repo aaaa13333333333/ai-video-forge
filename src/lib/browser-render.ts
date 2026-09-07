@@ -203,22 +203,26 @@ export type TimelineScene = {
 export async function renderTimeline({
   scenes,
   vertical = true,
+  resolution = "1080p",
   captionColor = "#FFE01B",
   onProgress,
 }: {
   scenes: TimelineScene[];
   vertical?: boolean;
+  resolution?: ExportResolution;
   captionColor?: string;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
   if (!mimeType) throw new Error("This browser cannot record video. Try Chrome or Edge.");
 
+  const size = frameSize(vertical, resolution);
   const canvas = document.createElement("canvas");
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
+  const textScale = canvas.width / 720;
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
@@ -226,10 +230,14 @@ export async function renderTimeline({
   dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
 
   const chunks: Blob[] = [];
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
   recorder.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
+
   recorder.start(500);
 
   const total = scenes.reduce((s, x) => s + x.seconds, 0) || 1;
