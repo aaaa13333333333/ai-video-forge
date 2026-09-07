@@ -756,13 +756,18 @@ function RenderPanel({
   const [stage, setStage] = useState<string>("");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [quality, setQuality] = useState<"draft" | "final">("draft");
+  const [quality, setQuality] = useState<"draft" | "hd" | "full">("draft");
+  const [parts, setParts] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
     state({ data: { projectId: id } }).then((r) => {
       if (!alive) return;
       if (r.url) setVideoUrl(r.url);
+      const segs = ((r as { segments?: { url: string | null }[] }).segments ?? [])
+        .map((s) => s.url)
+        .filter((u): u is string => !!u);
+      setParts(segs);
       if (r.job && (r.job.status === "running" || r.job.status === "queued")) {
         setJobId(r.job.id);
         setProgress(r.job.progress);
@@ -773,6 +778,7 @@ function RenderPanel({
       alive = false;
     };
   }, [id, state]);
+
 
   useEffect(() => {
     if (!jobId) return;
