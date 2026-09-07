@@ -146,8 +146,12 @@ function Factory() {
         .filter((id): id is string => !!id);
       if (!ids.length) throw new Error("No videos could be written");
       const started = await startRenders({
-        data: { projectIds: ids, quality: quality.startsWith("Draft") ? "draft" : "final" },
+        data: {
+          projectIds: ids,
+          quality: quality.startsWith("Draft") ? "draft" : quality.startsWith("Full") ? "full" : "hd",
+        },
       });
+
       return { written: ids.length, total: written.results.length, ...started };
     },
     onSuccess: (r) => {
