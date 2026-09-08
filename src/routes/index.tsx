@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui-kit";
+import logoAsset from "@/assets/mr-clipper-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
