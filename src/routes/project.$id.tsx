@@ -1466,3 +1466,51 @@ function ExportAllShorts({
     </Button>
   );
 }
+
+/** Clip discovery explorer: every moment the AI considered but did not select, and why. */
+function RejectedExplorer({ projectId }: { projectId: string }) {
+  const [open, setOpen] = useState(false);
+  const list = useServerFn(listRejectedCandidates);
+  const q = useQuery({
+    queryKey: ["rejected", projectId],
+    queryFn: () => list({ data: { projectId } }),
+    enabled: open,
+  });
+
+  return (
+    <Card className="space-y-3">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between text-left"
+      >
+        <h2 className="text-lg">🔍 Moments we didn’t pick</h2>
+        <span className="text-sm text-primary">{open ? "Hide" : "Explore"}</span>
+      </button>
+      {open && (
+        <>
+          {q.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : !q.data?.candidates.length ? (
+            <p className="text-sm text-muted-foreground">
+              Every moment the AI found made the cut.
+            </p>
+          ) : (
+            <ul className="space-y-3 text-sm">
+              {q.data.candidates.map((c) => (
+                <li key={c.id} className="border-b border-border pb-3 last:border-0">
+                  <div className="flex items-center gap-2">
+                    <ViralScore score={c.viral_score} scores={(c.scores ?? {}) as FactorScores} size="sm" />
+                    <span className="font-semibold">{c.title || c.hook || "Untitled moment"}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {Number(c.start_s).toFixed(0)}s – {Number(c.end_s).toFixed(0)}s · {c.reason}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
