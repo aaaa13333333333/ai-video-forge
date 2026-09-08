@@ -19,11 +19,14 @@ import { Route as ClipperRouteImport } from './routes/clipper'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as FactoryRouteImport } from './routes/factory'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ProjectIdRouteImport } from './routes/project.$id'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -76,6 +79,11 @@ const LibraryRoute = LibraryRouteImport.update({
   path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -96,9 +104,20 @@ const TemplatesRoute = TemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProjectIdRoute = ProjectIdRouteImport.update({
   id: '/project/$id',
   path: '/project/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicTiktokCallbackRoute = ApiPublicTiktokCallbackRouteImport.update({
@@ -118,11 +137,14 @@ export interface FileRoutesByFullPath {
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
   '/library': typeof LibraryRoute
+  '/mcp': typeof McpRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/project/$id': typeof ProjectIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -136,11 +158,14 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
   '/library': typeof LibraryRoute
+  '/mcp': typeof McpRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/project/$id': typeof ProjectIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
 }
 export interface FileRoutesById {
@@ -155,11 +180,14 @@ export interface FileRoutesById {
   '/create': typeof CreateRoute
   '/factory': typeof FactoryRoute
   '/library': typeof LibraryRoute
+  '/mcp': typeof McpRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/project/$id': typeof ProjectIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
 }
 export interface FileRouteTypes {
@@ -175,11 +203,14 @@ export interface FileRouteTypes {
     | '/create'
     | '/factory'
     | '/library'
+    | '/mcp'
     | '/projects'
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/.well-known/oauth-protected-resource'
     | '/project/$id'
+    | '/.lovable/oauth/consent'
     | '/api/public/tiktok/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -193,11 +224,14 @@ export interface FileRouteTypes {
     | '/create'
     | '/factory'
     | '/library'
+    | '/mcp'
     | '/projects'
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/.well-known/oauth-protected-resource'
     | '/project/$id'
+    | '/.lovable/oauth/consent'
     | '/api/public/tiktok/callback'
   id:
     | '__root__'
@@ -211,11 +245,14 @@ export interface FileRouteTypes {
     | '/create'
     | '/factory'
     | '/library'
+    | '/mcp'
     | '/projects'
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/.well-known/oauth-protected-resource'
     | '/project/$id'
+    | '/.lovable/oauth/consent'
     | '/api/public/tiktok/callback'
   fileRoutesById: FileRoutesById
 }
@@ -230,11 +267,14 @@ export interface RootRouteChildren {
   CreateRoute: typeof CreateRoute
   FactoryRoute: typeof FactoryRoute
   LibraryRoute: typeof LibraryRoute
+  McpRoute: typeof McpRoute
   ProjectsRoute: typeof ProjectsRoute
   SettingsRoute: typeof SettingsRoute
   StudioRoute: typeof StudioRoute
   TemplatesRoute: typeof TemplatesRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ProjectIdRoute: typeof ProjectIdRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
 }
 
@@ -310,6 +350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects': {
       id: '/projects'
       path: '/projects'
@@ -338,11 +385,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/project/$id': {
       id: '/project/$id'
       path: '/project/$id'
       fullPath: '/project/$id'
       preLoaderRoute: typeof ProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/tiktok/callback': {
@@ -366,11 +427,15 @@ const rootRouteChildren: RootRouteChildren = {
   CreateRoute: CreateRoute,
   FactoryRoute: FactoryRoute,
   LibraryRoute: LibraryRoute,
+  McpRoute: McpRoute,
   ProjectsRoute: ProjectsRoute,
   SettingsRoute: SettingsRoute,
   StudioRoute: StudioRoute,
   TemplatesRoute: TemplatesRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ProjectIdRoute: ProjectIdRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
 }
 export const routeTree = rootRouteImport

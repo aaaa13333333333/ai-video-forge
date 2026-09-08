@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "sdk_version": "2.0.3",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://ytbpeeyxaritfvtnisil.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "mr-clipper",
+      "version": "0.1.0",
+      "title": "Mr Clipper"
+    },
+    "tools": [
+      {
+        "name": "list_projects",
+        "title": "List projects",
+        "description": "List the signed-in user's Mr Clipper projects (AI Video Maker videos and AI Clipper jobs), newest first.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "How many projects to return, up to 50.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "kind": {
+              "description": "Filter by project kind: 'create' or 'clip'.",
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_project",
+        "title": "Get project details",
+        "description": "Read one of the signed-in user's projects with its script, hook, scenes and clips (moments cut from a source video).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id returned by list_projects."
+            }
+          },
+          "required": [
+            "projectId"
+          ]
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_project",
+        "title": "Create a video project",
+        "description": "Create a new AI Video Maker project from an idea or prompt. It appears as a draft in Mr Clipper, ready for script and video generation there.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Short project name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "The idea, topic or brief for the video."
+            },
+            "platform": {
+              "description": "TikTok, YouTube Shorts, Instagram Reels, etc.",
+              "type": "string"
+            },
+            "format": {
+              "description": "e.g. '9:16 Vertical'.",
+              "type": "string"
+            },
+            "length": {
+              "description": "e.g. '45s'.",
+              "type": "string"
+            },
+            "style": {
+              "description": "e.g. 'Motivational', 'Educational'.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "prompt"
+          ]
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_library",
+        "title": "List library items",
+        "description": "List the signed-in user's saved library items: rendered videos, Shorts, images, thumbnails, voiceovers, scripts and brand assets.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "description": "Filter by kind: video, image, audio, thumbnail, brand or script.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "How many items to return, up to 50.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "schedule_post",
+        "title": "Schedule a post",
+        "description": "Add an entry to the signed-in user's content calendar for a given date, platform and optional project.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "What is being posted."
+            },
+            "scheduledFor": {
+              "type": "string",
+              "description": "Date in YYYY-MM-DD form."
+            },
+            "platform": {
+              "description": "TikTok, YouTube, Instagram, etc.",
+              "type": "string"
+            },
+            "scheduledTime": {
+              "description": "Optional time in HH:MM form.",
+              "type": "string"
+            },
+            "projectId": {
+              "description": "Optional project id to link.",
+              "type": "string"
+            },
+            "notes": {
+              "description": "Optional note for the entry.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "scheduledFor"
+          ]
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
