@@ -83,7 +83,9 @@ function Library() {
         : file.type.startsWith("audio")
           ? "audio"
           : "image";
-      await register({ data: { kind: kindGuess as "video", name: file.name, path, tags: ["upload"] } });
+      await register({
+        data: { kind: kindGuess as "video", name: file.name, path, tags: ["upload"] },
+      });
       toast.success("Added to your library");
       qc.invalidateQueries({ queryKey: ["assets"] });
     } catch (error) {
@@ -127,7 +129,6 @@ function Library() {
           </p>
         </Card>
       ) : null}
-
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <ChipGroup options={KINDS} value={kind} onChange={setKind} />
