@@ -48,7 +48,33 @@ type ScriptResult = {
   }[];
 };
 
-function scriptSystemPrompt(brief: Brief) {
+type BrandRow = {
+  brand_name?: string | null;
+  primary_color?: string | null;
+  secondary_color?: string | null;
+  display_font?: string | null;
+  caption_font?: string | null;
+  caption_style?: string | null;
+  watermark_position?: string | null;
+  watermark_opacity?: number | null;
+  logo_path?: string | null;
+  intro_text?: string | null;
+  outro_text?: string | null;
+};
+
+function brandDirection(kit: BrandRow | null) {
+  if (!kit) return "";
+  const bits = [
+    kit.brand_name ? `Brand: ${kit.brand_name}.` : "",
+    `Brand palette: primary ${kit.primary_color ?? "#FFD400"}, secondary ${kit.secondary_color ?? "#0A0A0A"} — describe visuals whose lighting, props and colour grade sit naturally with that palette.`,
+    kit.caption_style ? `On-screen text style: ${kit.caption_style}.` : "",
+    kit.intro_text ? `Open with the brand line: "${kit.intro_text}".` : "",
+    kit.outro_text ? `Close the call to action with: "${kit.outro_text}".` : "",
+  ].filter(Boolean);
+  return bits.join(" ");
+}
+
+function scriptSystemPrompt(brief: Brief, kit: BrandRow | null) {
   return [
     "You are the script and scene director of Mr Clipper, a short-form video studio.",
     "Return ONLY JSON with these keys:",
@@ -60,8 +86,11 @@ function scriptSystemPrompt(brief: Brief) {
     'transition (Cut, Fade, Zoom, Swipe, Blur, Flash or Match cut), camera (Zoom in, Zoom out, Pan left, Pan right, Camera push, Camera pull, Cinematic movement or Static), overlay (2-5 words of on-screen text, uppercase), media_source ("AI generated", "Stock footage" or "User media").',
     `Language: ${brief.language}. Platform: ${brief.platform}. Style: ${brief.style}. Format: ${brief.format}.`,
     `Target length: ${brief.length === "AI decides" ? "choose the best duration for the topic" : brief.length}. Keep narration speakable at about 2.5 words per second and make scenes 4-8 seconds each.`,
+    brandDirection(kit),
     "The hook must establish the topic within the first three seconds. Never promise that a video will go viral.",
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export const generateScript = createServerFn({ method: "POST" })
@@ -69,8 +98,20 @@ export const generateScript = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => BriefSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { generateJson } = await import("./ai-providers.server");
+
+    // The Brand Kit is read server-side so every template run is truly on-brand.
+    let kit: BrandRow | null = null;
+    if (data.useBrand) {
+      const { data: row } = await context.supabase
+        .from("brand_kits")
+        .select("*")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      kit = (row as BrandRow | null) ?? null;
+    }
+
     const { data: result, provider } = await generateJson<ScriptResult>({
-      system: scriptSystemPrompt(data),
+      system: scriptSystemPrompt(data, kit),
       content: data.prompt,
     });
 
@@ -90,7 +131,7 @@ export const generateScript = createServerFn({ method: "POST" })
         voice: data.voice,
         tone: data.tone,
         language: data.language,
-        caption_style: data.captionStyle,
+        caption_style: kit?.caption_style ?? data.captionStyle,
         music: result.music || data.music,
         hook: result.hook,
         script: result.script,
@@ -102,6 +143,22 @@ export const generateScript = createServerFn({ method: "POST" })
           descriptions: result.descriptions ?? {},
           hashtags: result.hashtags ?? {},
           provider: provider.model,
+          template: data.template ?? null,
+          brand: kit
+            ? {
+                brand_name: kit.brand_name ?? null,
+                primary_color: kit.primary_color ?? null,
+                secondary_color: kit.secondary_color ?? null,
+                display_font: kit.display_font ?? null,
+                caption_font: kit.caption_font ?? null,
+                caption_style: kit.caption_style ?? null,
+                watermark_position: kit.watermark_position ?? null,
+                watermark_opacity: kit.watermark_opacity ?? null,
+                logo_path: kit.logo_path ?? null,
+                intro_text: kit.intro_text ?? null,
+                outro_text: kit.outro_text ?? null,
+              }
+            : null,
         },
       })
       .select()
