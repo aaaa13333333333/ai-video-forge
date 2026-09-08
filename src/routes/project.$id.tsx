@@ -254,6 +254,29 @@ function StudioWorkspace({
 
         <Card className="space-y-3">
           <div className="flex items-center justify-between">
+            <h2 className="text-lg">Voice &amp; pictures</h2>
+            <span className="text-xs text-muted-foreground">
+              {data.scenes.length - missingVisuals.length} of {data.scenes.length} scenes have a
+              picture
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Mr Clipper speaks your script and paints a picture for every scene automatically. If
+            anything is still missing, start it again here.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => void buildAssets()} disabled={!!autoStage}>
+              {autoStage ?? (needsAssets ? "🎨 Create voice + pictures" : "✓ Voice + pictures ready")}
+            </Button>
+            {autoStage ? (
+              <span className="text-xs text-muted-foreground">This takes a minute or two.</span>
+            ) : null}
+          </div>
+        </Card>
+
+
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
             <h2 className="text-lg">Preview player</h2>
             <span className="text-xs text-muted-foreground">Plays every scene in order</span>
           </div>
