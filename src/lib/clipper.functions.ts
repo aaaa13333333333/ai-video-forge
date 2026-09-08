@@ -255,7 +255,8 @@ export const importSourceUrl = createServerFn({ method: "POST" })
       contentType,
     });
     await context.supabase.from("projects").update({ source_path: path }).eq("id", data.id);
-    return { path };
+    return { path, message: null as string | null };
+
   });
 
 export const analyzeSource = createServerFn({ method: "POST" })
