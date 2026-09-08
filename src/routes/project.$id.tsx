@@ -173,7 +173,6 @@ function StudioWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsAssets]);
 
-
   const saving = useMutation({
     mutationFn: () => save({ data: { id, script } }),
     onSuccess: () => toast.success("Script saved"),
@@ -266,14 +265,14 @@ function StudioWorkspace({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void buildAssets()} disabled={!!autoStage}>
-              {autoStage ?? (needsAssets ? "🎨 Create voice + pictures" : "✓ Voice + pictures ready")}
+              {autoStage ??
+                (needsAssets ? "🎨 Create voice + pictures" : "✓ Voice + pictures ready")}
             </Button>
             {autoStage ? (
               <span className="text-xs text-muted-foreground">This takes a minute or two.</span>
             ) : null}
           </div>
         </Card>
-
 
         <Card className="space-y-3">
           <div className="flex items-center justify-between">
@@ -587,11 +586,7 @@ function ClipperWorkspace({
                     hook burned in, then saved so you can download it any time.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <ExportAllShorts
-                      clips={data.clips}
-                      sourceUrl={sourceUrl}
-                      onChange={onChange}
-                    />
+                    <ExportAllShorts clips={data.clips} sourceUrl={sourceUrl} onChange={onChange} />
                     {data.clips
                       .filter((c) => c.video_path && data.urls[c.video_path])
                       .map((c) => (
@@ -616,7 +611,7 @@ function ClipperWorkspace({
             {null}
           </>
         )}
-        {data.clips.length > 0 && (
+        {data.clips.length > 0 &&
           data.clips.map((clip) => (
             <Card key={clip.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
@@ -700,8 +695,7 @@ function ClipperWorkspace({
                 ) : null}
               </div>
             </Card>
-          ))
-        )}
+          ))}
         <PublishPanel projectId={id} />
       </div>
     </div>
