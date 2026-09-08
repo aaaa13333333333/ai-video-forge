@@ -1056,6 +1056,7 @@ function ClipExportButton({
   onChange: () => void;
 }) {
   const { user } = useAuth();
+  const brand = useBrandStyle();
   const attach = useServerFn(attachRenderedVideo);
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState(0);
