@@ -554,6 +554,13 @@ function ClipperWorkspace({
   return (
     <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
       <div className="space-y-5">
+        {data.project.source_path ? null : (
+          <AttachSource
+            projectId={id}
+            sourceUrl={data.project.source_url}
+            onChange={onChange}
+          />
+        )}
         <Card className="space-y-4">
           {sourceUrl && data.project.source_path ? (
             <video
