@@ -572,6 +572,51 @@ function ClipperWorkspace({
             </p>
           </Card>
         ) : (
+          <>
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg">Download your Shorts</h2>
+                <span className="text-xs text-muted-foreground">
+                  {data.clips.filter((c) => c.video_path).length} of {data.clips.length} ready
+                </span>
+              </div>
+              {sourceUrl && data.project.source_path ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Each moment is cut out of your video as a vertical Short with the captions and
+                    hook burned in, then saved so you can download it any time.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <ExportAllShorts
+                      clips={data.clips}
+                      sourceUrl={sourceUrl}
+                      onChange={onChange}
+                    />
+                    {data.clips
+                      .filter((c) => c.video_path && data.urls[c.video_path])
+                      .map((c) => (
+                        <a
+                          key={c.id}
+                          href={downloadUrl(data.urls[c.video_path!]!, c.title ?? "short")}
+                          download
+                          className="chip-base text-primary"
+                        >
+                          ⬇ {c.title ?? `Short ${(c.idx ?? 0) + 1}`}
+                        </a>
+                      ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  This project points at a link, so there is no video file to cut from. Start a new
+                  clipper project and upload the video file to get downloadable Shorts.
+                </p>
+              )}
+            </Card>
+            {null}
+          </>
+        )}
+        {data.clips.length > 0 && (
           data.clips.map((clip) => (
             <Card key={clip.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
