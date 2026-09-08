@@ -23,7 +23,7 @@ type ClipperResult = {
 
 const SYSTEM = [
   "You are the clip director of Mr Clipper. Watch the supplied video and return ONLY JSON.",
-  "Keys: summary, language, is_podcast (boolean), speakers (array of labels such as \"Speaker 1\"),",
+  'Keys: summary, language, is_podcast (boolean), speakers (array of labels such as "Speaker 1"),',
   "transcript (array of {start_s, end_s, speaker, text} covering the whole video in short segments),",
   "clips (array of the strongest standalone moments, 3 to 6 of them).",
   "Each clip: start_s and end_s (real seconds inside the source video, 15-60 seconds long),",
@@ -123,7 +123,11 @@ export const importSourceUrl = createServerFn({ method: "POST" })
       throw new Error("That video is larger than 200 MB — upload the file instead.");
     }
 
-    const ext = contentType.includes("webm") ? "webm" : contentType.includes("quicktime") ? "mov" : "mp4";
+    const ext = contentType.includes("webm")
+      ? "webm"
+      : contentType.includes("quicktime")
+        ? "mov"
+        : "mp4";
     const path = await uploadMedia({
       userId: context.userId,
       path: `sources/${data.id}-${Date.now()}.${ext}`,
