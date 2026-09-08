@@ -166,6 +166,7 @@ function Library() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((a) => {
             const url = a.path ? data?.urls?.[a.path] : undefined;
+            const cost = costs.get(a.id);
             return (
               <Card key={a.id} className="space-y-3">
                 {a.kind === "video" && url ? (
