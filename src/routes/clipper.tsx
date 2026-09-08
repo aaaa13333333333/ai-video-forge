@@ -157,8 +157,8 @@ function Clipper() {
               />
               <p className="mt-2 text-xs text-muted-foreground">
                 Only upload or import videos you own or have permission to use. YouTube, TikTok and
-                Instagram pages can't be downloaded on your behalf — save the file first, then upload
-                it.
+                Instagram pages can't be downloaded on your behalf — save the file first, then
+                upload it.
               </p>
             </div>
 
@@ -166,8 +166,8 @@ function Clipper() {
               {running ? "Working…" : "⚡ AUTO CLIP"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              The AI analyses your video, finds the strongest moments, scores every clip and prepares
-              them for Shorts, TikTok and Reels.
+              The AI analyses your video, finds the strongest moments, scores every clip and
+              prepares them for Shorts, TikTok and Reels.
             </p>
 
             <button

@@ -1491,15 +1491,17 @@ function RejectedExplorer({ projectId }: { projectId: string }) {
           {q.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : !q.data?.candidates.length ? (
-            <p className="text-sm text-muted-foreground">
-              Every moment the AI found made the cut.
-            </p>
+            <p className="text-sm text-muted-foreground">Every moment the AI found made the cut.</p>
           ) : (
             <ul className="space-y-3 text-sm">
               {q.data.candidates.map((c) => (
                 <li key={c.id} className="border-b border-border pb-3 last:border-0">
                   <div className="flex items-center gap-2">
-                    <ViralScore score={c.viral_score} scores={(c.scores ?? {}) as FactorScores} size="sm" />
+                    <ViralScore
+                      score={c.viral_score}
+                      scores={(c.scores ?? {}) as FactorScores}
+                      size="sm"
+                    />
                     <span className="font-semibold">{c.title || c.hook || "Untitled moment"}</span>
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">

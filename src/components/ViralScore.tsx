@@ -24,7 +24,11 @@ export function ViralScore({
   const value = Math.round(Number(score) || 0);
   const badge = scoreBadge(value);
   const pad =
-    size === "lg" ? "px-4 py-2 text-2xl" : size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm";
+    size === "lg"
+      ? "px-4 py-2 text-2xl"
+      : size === "sm"
+        ? "px-2 py-0.5 text-xs"
+        : "px-3 py-1 text-sm";
 
   return (
     <>
@@ -42,7 +46,11 @@ export function ViralScore({
           onClick={() => setOpen(false)}
         >
           <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <ScoreBreakdown score={value} scores={scores ?? {}} weights={weights ?? DEFAULT_WEIGHTS} />
+            <ScoreBreakdown
+              score={value}
+              scores={scores ?? {}}
+              weights={weights ?? DEFAULT_WEIGHTS}
+            />
           </div>
         </div>
       )}
@@ -61,7 +69,10 @@ export function ScoreBreakdown({
 }) {
   const rows = explainScore(scores, weights);
   const strengths = rows.filter((r) => r.value >= 80).slice(0, 4);
-  const weak = [...rows].sort((a, b) => a.value - b.value).filter((r) => r.value < 65).slice(0, 3);
+  const weak = [...rows]
+    .sort((a, b) => a.value - b.value)
+    .filter((r) => r.value < 65)
+    .slice(0, 3);
 
   return (
     <Card className="space-y-4">
@@ -119,7 +130,13 @@ export function ScoreBreakdown({
 export function ClipLeaderboard({
   clips,
 }: {
-  clips: { id: string; title: string | null; hook: string | null; viral_score?: number | null; score?: number | null }[];
+  clips: {
+    id: string;
+    title: string | null;
+    hook: string | null;
+    viral_score?: number | null;
+    score?: number | null;
+  }[];
 }) {
   const ranked = [...clips]
     .map((c) => ({ ...c, value: Number(c.viral_score ?? c.score ?? 0) }))

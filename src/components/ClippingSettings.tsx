@@ -170,7 +170,11 @@ export function ClippingSettings({ settings, onChange, projectId }: Props) {
       </Field>
 
       <Field label="What should Mr Clipper look for?">
-        <ChipGroup options={PRIORITIES} value={settings.priorities} onChange={(v) => toggle("priorities", v)} />
+        <ChipGroup
+          options={PRIORITIES}
+          value={settings.priorities}
+          onChange={(v) => toggle("priorities", v)}
+        />
       </Field>
 
       <div>
