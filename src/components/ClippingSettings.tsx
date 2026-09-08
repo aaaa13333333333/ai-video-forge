@@ -407,14 +407,14 @@ export function ClippingSettings({ settings, onChange, projectId }: Props) {
       </Field>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={busy} onClick={runOptimize}>
+        <Button variant="outline" disabled={busy} onClick={runOptimize}>
           ✨ Optimise settings with AI
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={() => runSave()}>
+        <Button variant="outline" disabled={busy} onClick={() => runSave()}>
           Save as my defaults
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           disabled={busy}
           onClick={() => {
             const name = window.prompt("Preset name");
