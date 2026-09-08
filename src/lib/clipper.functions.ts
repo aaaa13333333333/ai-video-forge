@@ -1,37 +1,149 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import {
+  computeViralScore,
+  mergeSettings,
+  settingsBrief,
+  type ClipSettings,
+  type FactorScores,
+} from "@/lib/clip-settings";
+
+type Candidate = {
+  start_s: number;
+  end_s: number;
+  hook: string;
+  hooks?: string[];
+  title: string;
+  description: string;
+  reason: string;
+  structure?: string;
+  speaker?: string;
+  hashtags?: string[];
+  scores?: FactorScores;
+  quality?: number;
+  platform_meta?: Record<string, unknown>;
+  captions?: { start_s: number; end_s: number; text: string; highlight?: string }[];
+};
 
 type ClipperResult = {
   summary: string;
   language: string;
+  content_type?: string;
   is_podcast: boolean;
+  speech_density?: string;
+  source_potential?: number;
+  recommendation?: string;
   speakers: string[];
   transcript: { start_s: number; end_s: number; speaker?: string; text: string }[];
-  clips: {
-    start_s: number;
-    end_s: number;
-    hook: string;
-    title: string;
-    description: string;
-    reason: string;
-    score: number;
-    hashtags: string[];
-    captions: { start_s: number; end_s: number; text: string; highlight?: string }[];
-  }[];
+  candidates?: Candidate[];
+  clips?: Candidate[];
 };
 
 const SYSTEM = [
-  "You are the clip director of Mr Clipper. Watch the supplied video and return ONLY JSON.",
-  'Keys: summary, language, is_podcast (boolean), speakers (array of labels such as "Speaker 1"),',
+  "You are the clip director of Mr Clipper. Watch the whole supplied video before deciding anything, then return ONLY JSON.",
+  "Keys: summary, language, content_type (e.g. Podcast, Interview, Tutorial, Gaming, Vlog, News),",
+  'is_podcast (boolean), speech_density ("low" | "medium" | "high"), speakers (array of labels such as "Speaker 1"),',
+  "source_potential (0-100, how much strong short-form material this source really contains),",
+  "recommendation (one sentence of setting advice for this specific source),",
   "transcript (array of {start_s, end_s, speaker, text} covering the whole video in short segments),",
-  "clips (array of the strongest standalone moments, 3 to 6 of them).",
-  "Each clip: start_s and end_s (real seconds inside the source video, 15-60 seconds long),",
-  "hook (a scroll-stopping opening line), title, description, reason (why this moment works),",
-  "score (0-100 strength), hashtags (array of 6-10 strings starting with #),",
-  "captions (array of {start_s, end_s, text, highlight}) where text is at most 6 words and highlight is the single most important word in that line.",
-  "Timestamps must be accurate to the source video. Never claim a clip will go viral.",
+  "candidates (array of EVERY moment you considered — 8 to 20 of them, strongest first).",
+  "Each candidate: start_s and end_s (real seconds in the source; a complete thought with a natural start and ending),",
+  "hook (scroll-stopping opening line), hooks (array of alternative hook variations), title, description,",
+  "reason (why this moment works or why it is weak), structure (e.g. 'Hook → Story → Payoff'), speaker,",
+  "hashtags (6-10 strings starting with #), quality (0-100 craft quality),",
+  "scores: an object with hook, retention, emotion, story, value, pacing, visual, topic, audio, social — each 0-100 and honestly judged from the content,",
+  "platform_meta: per-platform text keyed by tiktok, youtube, instagram, linkedin, facebook, x (each {title, caption, hashtags}),",
+  "captions (array of {start_s, end_s, text, highlight}) where text is at most 6 words and highlight is the single most important word.",
+  "Be strict and honest with scores — do not give everything a high score. Timestamps must be accurate.",
+  "Never claim a clip will go viral and never change what a speaker meant.",
 ].join(" ");
+
+/** Word overlap between two transcript excerpts, used by the no-repetition engine. */
+function similarity(a: string, b: string) {
+  const setA = new Set(a.toLowerCase().split(/\W+/).filter((w) => w.length > 3));
+  const setB = new Set(b.toLowerCase().split(/\W+/).filter((w) => w.length > 3));
+  if (!setA.size || !setB.size) return 0;
+  let shared = 0;
+  setA.forEach((w) => {
+    if (setB.has(w)) shared += 1;
+  });
+  return shared / Math.min(setA.size, setB.size);
+}
+
+function captionText(c: Candidate) {
+  return (c.captions ?? []).map((x) => x.text).join(" ") || `${c.hook} ${c.description}`;
+}
+
+/**
+ * Candidate filtering, viral scoring, deduplication and ranking.
+ * Every user setting is enforced here, so changing a setting changes the result.
+ */
+export function selectClips(candidates: Candidate[], settings: ClipSettings) {
+  const scored = candidates.map((c) => {
+    const start = Number(c.start_s) || 0;
+    const end = Number(c.end_s) || 0;
+    return {
+      ...c,
+      start_s: start,
+      end_s: end,
+      duration: Math.max(0, end - start),
+      viral: computeViralScore(c.scores ?? {}, settings.weights),
+      quality: Math.round(Number(c.quality) || computeViralScore(c.scores ?? {}, settings.weights)),
+    };
+  });
+
+  const rejected: (typeof scored[number] & { reject_reason: string })[] = [];
+  const keep: typeof scored = [];
+
+  const flexible = settings.lengthStrategy !== "Fixed";
+  const minD = flexible ? settings.minDuration * 0.8 : settings.minDuration;
+  const maxD = flexible ? settings.maxDuration * 1.2 : settings.maxDuration;
+
+  for (const c of [...scored].sort((a, b) => b.viral - a.viral)) {
+    let reason = "";
+    if (c.duration < minD) reason = `Too short for your ${settings.minDuration}s minimum`;
+    else if (c.duration > maxD) reason = `Longer than your ${settings.maxDuration}s maximum`;
+    else if (c.quality < settings.minQuality) reason = `Craft quality ${c.quality} is below your ${settings.minQuality} threshold`;
+    else if (c.viral < settings.minViral) reason = `Viral score ${c.viral} is below your ${settings.minViral} threshold`;
+    else if (
+      settings.speakerFocus.startsWith("Focus") &&
+      c.speaker &&
+      settings.speakerFocus.includes(c.speaker) === false &&
+      settings.speakerFocus !== "Focus Main Speaker"
+    )
+      reason = `Not the speaker you asked to focus on`;
+    else {
+      const twin = keep.find(
+        (k) =>
+          similarity(captionText(k), captionText(c)) > 0.6 ||
+          (c.start_s < k.end_s && c.end_s > k.start_s),
+      );
+      if (twin) reason = "Duplicate topic — a stronger version of this moment was kept";
+    }
+    if (reason) rejected.push({ ...c, reject_reason: reason });
+    else keep.push(c);
+  }
+
+  const target =
+    settings.clipCount === "ai"
+      ? Math.min(keep.length, settings.discovery === "Maximum" ? 20 : settings.discovery === "Aggressive" ? 12 : 8)
+      : Number(settings.clipCount);
+  const selected = keep.slice(0, Math.max(1, target));
+  for (const extra of keep.slice(selected.length)) {
+    rejected.push({ ...extra, reject_reason: `Ranked below your top ${selected.length} clips` });
+  }
+  const coverage = candidates.length
+    ? Math.round(
+        (1 -
+          rejected.filter((r) => r.reject_reason.startsWith("Duplicate")).length /
+            candidates.length) *
+          100,
+      )
+    : 100;
+  return { selected, rejected, coverage };
+}
+
 
 export const createClipperProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
