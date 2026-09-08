@@ -197,7 +197,7 @@ export async function publishToTikTok({
   userId: string;
   bytes: Uint8Array;
   caption: string;
-  privacy?: string;
+  privacy?: string | undefined;
   mode: "direct" | "draft";
 }) {
   const token = await accessToken(userId);
