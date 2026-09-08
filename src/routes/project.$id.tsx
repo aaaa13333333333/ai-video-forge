@@ -534,7 +534,7 @@ function AttachSource({
     if (!user) return;
     setBusy("Uploading your video…");
     try {
-      const path = `${user.id}/sources/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
+      const path = `${user.id}/sources/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
       const { error } = await supabase.storage.from("media").upload(path, file);
       if (error) throw error;
       await attach({ data: { id: projectId, path } });
