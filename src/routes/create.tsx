@@ -131,21 +131,38 @@ const STEPS = ["Idea", "Platform", "Format", "Voice & Style", "Generate"] as con
 function Create() {
   const navigate = useNavigate();
   const generate = useServerFn(generateScript);
+  const loadBrand = useServerFn(getBrandKit);
   const { template } = Route.useSearch();
   const preset = templateBySlug(template);
+  const base = brandedDefaults(preset, null);
   const [step, setStep] = useState(0);
-  const [prompt, setPrompt] = useState(preset?.prompt ?? "");
-  const [mode, setMode] = useState(preset?.mode ?? "Idea to Video");
-  const [platform, setPlatform] = useState(preset?.platform ?? "TikTok");
-  const [format, setFormat] = useState(preset?.format ?? "9:16 Vertical");
-  const [length, setLength] = useState(preset?.length ?? "45s");
-  const [style, setStyle] = useState(preset?.style ?? "Motivational");
-  const [voice, setVoice] = useState(preset?.voice ?? "Male");
-  const [tone, setTone] = useState(preset?.tone ?? "Storytelling");
+  const [prompt, setPrompt] = useState(base.prompt);
+  const [mode, setMode] = useState(base.mode);
+  const [platform, setPlatform] = useState(base.platform);
+  const [format, setFormat] = useState(base.format);
+  const [length, setLength] = useState(base.length);
+  const [style, setStyle] = useState(base.style);
+  const [voice, setVoice] = useState(base.voice);
+  const [tone, setTone] = useState(base.tone);
   const [lang, setLang] = useState("English");
-  const [caption, setCaption] = useState(preset?.captionStyle ?? "Mr Clipper Bold");
-  const [music, setMusic] = useState(preset?.music ?? "AI decides");
+  const [caption, setCaption] = useState(base.captionStyle);
+  const [music, setMusic] = useState(base.music);
   const [autoSound, setAutoSound] = useState(true);
+  const [useBrand, setUseBrand] = useState(true);
+
+  const brandQuery = useQuery({ queryKey: ["brand-kit"], queryFn: () => loadBrand({}) });
+  const kit = (brandQuery.data?.kit ?? null) as BrandKitRow;
+  const logoUrl = kit?.logo_path ? (brandQuery.data?.urls?.[kit.logo_path] ?? null) : null;
+  const brand = brandFromKit(kit, logoUrl);
+
+  /** Template presets first, Brand Kit fills the rest — reapplied when toggled. */
+  useEffect(() => {
+    const d = brandedDefaults(preset, useBrand ? kit : null);
+    setPlatform(d.platform);
+    setStyle(d.style);
+    setVoice(d.voice);
+    setCaption(d.captionStyle);
+  }, [kit, useBrand, preset]);
 
   const running = useMutation({
     mutationFn: () =>
@@ -162,6 +179,8 @@ function Create() {
           language: lang,
           captionStyle: caption,
           music,
+          template: template ?? undefined,
+          useBrand,
         },
       }),
     onSuccess: (r) => {
