@@ -53,6 +53,14 @@ function Library() {
     queryFn: () => fetchAssets({ data: { kind, search } }),
   });
 
+  const fetchRates = useServerFn(getVideoRates);
+  const { data: pricing } = useQuery({
+    queryKey: ["video-rates"],
+    queryFn: () => fetchRates(),
+    staleTime: 60 * 60 * 1000,
+  });
+  const rates = pricing?.rates ?? FALLBACK_RATES;
+
   const del = useMutation({
     mutationFn: (id: string) => remove({ data: { id } }),
     onSuccess: () => {
