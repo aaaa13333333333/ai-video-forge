@@ -574,6 +574,7 @@ function ClipperWorkspace({
             </Card>
           ))
         )}
+        <PublishPanel projectId={id} />
       </div>
     </div>
   );
