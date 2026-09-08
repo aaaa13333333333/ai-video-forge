@@ -210,7 +210,7 @@ export function PublishPanel({ projectId }: { projectId: string }) {
             >
               {posting.isPending ? "Uploading to TikTok…" : "Publish to TikTok"}
             </Button>
-            {liveStatus ? <StatusPill>{liveStatus}</StatusPill> : null}
+            {liveStatus ? <StatusPill status={liveStatus} /> : null}
           </div>
 
           <div className="rounded-lg border border-border p-3 space-y-3">
