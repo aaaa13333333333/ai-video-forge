@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, StatusPill } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
+import { PublishPanel } from "@/components/PublishPanel";
 import {
   getProject,
   regenerateScript,
@@ -230,6 +231,8 @@ function StudioWorkspace({
           vertical={(data.project.format ?? "").includes("9:16")}
           onChange={onChange}
         />
+
+        <PublishPanel projectId={id} />
 
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
@@ -574,6 +577,7 @@ function ClipperWorkspace({
             </Card>
           ))
         )}
+        <PublishPanel projectId={id} />
       </div>
     </div>
   );

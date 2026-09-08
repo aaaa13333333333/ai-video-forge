@@ -242,6 +242,30 @@ export type Database = {
           },
         ]
       }
+      oauth_states: {
+        Row: {
+          created_at: string
+          project_id: string | null
+          provider: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          project_id?: string | null
+          provider: string
+          state: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          project_id?: string | null
+          provider?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -343,6 +367,66 @@ export type Database = {
           voice?: string | null
         }
         Relationships: []
+      }
+      publish_posts: {
+        Row: {
+          caption: string | null
+          clip_id: string | null
+          created_at: string
+          error: string | null
+          external_id: string | null
+          id: string
+          platform: string
+          project_id: string | null
+          status: string
+          updated_at: string
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          caption?: string | null
+          clip_id?: string | null
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          platform: string
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+          url?: string | null
+          user_id: string
+        }
+        Update: {
+          caption?: string | null
+          clip_id?: string | null
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          platform?: string
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publish_posts_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "clips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "publish_posts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scenes: {
         Row: {
@@ -474,6 +558,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      social_accounts: {
+        Row: {
+          access_token: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          open_id: string | null
+          provider: string
+          refresh_token: string | null
+          scopes: string | null
+          updated_at: string
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          access_token: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          open_id?: string | null
+          provider: string
+          refresh_token?: string | null
+          scopes?: string | null
+          updated_at?: string
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          access_token?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          open_id?: string | null
+          provider?: string
+          refresh_token?: string | null
+          scopes?: string | null
+          updated_at?: string
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: []
       }
     }
     Views: {
