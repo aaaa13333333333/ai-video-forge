@@ -128,12 +128,51 @@ function StudioWorkspace({
   const regen = useServerFn(regenerateScript);
   const voice = useServerFn(generateVoiceover);
   const thumbs = useServerFn(generateThumbnails);
+  const makeVisual = useServerFn(generateSceneVisual);
 
   const [thumbUrls, setThumbUrls] = useState<string[]>([]);
   const [audioUrl, setAudioUrl] = useState<string | null>(
     (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ??
       null,
   );
+  const [autoStage, setAutoStage] = useState<string | null>(null);
+  const autoRan = useRef(false);
+
+  const missingVisuals = data.scenes.filter((s) => !s.image_path && !s.video_path);
+  const needsAssets = data.scenes.length > 0 && (missingVisuals.length > 0 || !audioUrl);
+
+  /** One pass that gives the project its narration voice and a picture per scene. */
+  const buildAssets = async () => {
+    if (autoStage) return;
+    try {
+      if (!audioUrl) {
+        setAutoStage("Recording the voiceover…");
+        const r = await voice({ data: { id } });
+        setAudioUrl(r.url);
+      }
+      const todo = data.scenes.filter((s) => !s.image_path && !s.video_path);
+      for (let i = 0; i < todo.length; i++) {
+        setAutoStage(`Creating the picture for scene ${i + 1} of ${todo.length}…`);
+        await makeVisual({ data: { sceneId: todo[i]!.id, quality: "draft" } });
+      }
+      setAutoStage(null);
+      onChange();
+      toast.success("Voiceover and scene pictures are ready");
+    } catch (e) {
+      setAutoStage(null);
+      onChange();
+      toast.error(e instanceof Error ? e.message : "Could not finish the voice and pictures");
+    }
+  };
+
+  // A brand-new project gets its voice and pictures without the user asking.
+  useEffect(() => {
+    if (autoRan.current || !needsAssets) return;
+    autoRan.current = true;
+    void buildAssets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsAssets]);
+
 
   const saving = useMutation({
     mutationFn: () => save({ data: { id, script } }),
