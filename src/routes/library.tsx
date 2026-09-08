@@ -95,6 +95,15 @@ function Library() {
 
   const assets = data?.assets ?? [];
 
+  /** Estimated credits for each rendered video, keyed by asset id. */
+  const costs = new Map<string, ReturnType<typeof estimateCost>>();
+  for (const a of assets) {
+    if (a.kind !== "video") continue;
+    const input = costFromMeta(a.meta);
+    if (input) costs.set(a.id, estimateCost(input, rates));
+  }
+  const totalCredits = [...costs.values()].reduce((sum, c) => sum + c.credits, 0);
+
   return (
     <AppShell>
       <PageHead
@@ -102,6 +111,23 @@ function Library() {
         title="Your reusable assets"
         subtitle="Generated videos, scene visuals, thumbnails, voiceovers, scripts and brand files — reusable across every project."
       />
+
+      {costs.size > 0 ? (
+        <Card className="mb-6 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs uppercase tracking-wider text-primary">Render cost</div>
+            <div className="text-lg font-semibold">
+              ≈ {formatCredits(totalCredits)} credits across {costs.size} video
+              {costs.size === 1 ? "" : "s"}
+            </div>
+          </div>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            Estimated from each video&apos;s length and quality at current generation rates. Higher
+            quality and longer videos cost more.
+          </p>
+        </Card>
+      ) : null}
+
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <ChipGroup options={KINDS} value={kind} onChange={setKind} />
