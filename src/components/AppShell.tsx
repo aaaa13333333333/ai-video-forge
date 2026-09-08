@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import logoAsset from "@/assets/mr-clipper-logo.png.asset.json";
 
 const NAV = [
   { to: "/", label: "Dashboard" },
