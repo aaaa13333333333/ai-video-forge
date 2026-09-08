@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Card } from "@/components/ui-kit";
 import { TEMPLATES } from "@/lib/templates";
+import { getBrandKit } from "@/lib/brand.functions";
+import { brandFromKit, fontStack, type BrandKitRow } from "@/lib/brand";
 
 export const Route = createFileRoute("/templates")({
   head: () => ({
