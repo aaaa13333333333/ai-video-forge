@@ -26,6 +26,12 @@ export const Route = createFileRoute("/templates")({
 });
 
 function Templates() {
+  const loadBrand = useServerFn(getBrandKit);
+  const brandQuery = useQuery({ queryKey: ["brand-kit"], queryFn: () => loadBrand({}) });
+  const kit = (brandQuery.data?.kit ?? null) as BrandKitRow;
+  const logoUrl = kit?.logo_path ? (brandQuery.data?.urls?.[kit.logo_path] ?? null) : null;
+  const brand = brandFromKit(kit, logoUrl);
+
   return (
     <AppShell>
       <PageHead
@@ -33,12 +39,46 @@ function Templates() {
         title="Start from a recipe"
         subtitle="Each template presets the platform, format, length, style, voice, captions and music — you only add the topic."
       />
+      <Card className="mb-6 flex flex-wrap items-center gap-4">
+        {logoUrl && (
+          <img
+            src={logoUrl}
+            alt={`${brand.brandName ?? "Brand"} logo`}
+            className="h-10 w-10 rounded-lg object-contain"
+          />
+        )}
+        <div className="flex gap-1">
+          <span
+            className="h-6 w-6 rounded-full border border-border"
+            style={{ background: brand.primaryColor }}
+            title={brand.primaryColor}
+          />
+          <span
+            className="h-6 w-6 rounded-full border border-border"
+            style={{ background: brand.secondaryColor }}
+            title={brand.secondaryColor}
+          />
+        </div>
+        <p className="min-w-48 flex-1 text-sm text-muted-foreground">
+          Every template runs with{" "}
+          <strong style={{ fontFamily: fontStack(brand.displayFont) }}>
+            {brand.brandName ?? "your"} Brand Kit
+          </strong>{" "}
+          — your colours, {brand.displayFont} titles, {brand.captionFont} captions
+          {logoUrl ? " and logo watermark" : ""}.
+        </p>
+        <Link to="/brand-kit" className="chip-base text-primary">
+          Edit Brand Kit
+        </Link>
+      </Card>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TEMPLATES.map((t) => (
           <Card key={t.slug} className="flex flex-col gap-3">
             <div className="text-3xl">{t.emoji}</div>
             <div>
-              <h2 className="text-lg">{t.name}</h2>
+              <h2 className="text-lg" style={{ fontFamily: fontStack(brand.displayFont) }}>
+                {t.name}
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
             </div>
             <ul className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
