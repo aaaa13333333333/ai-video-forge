@@ -274,13 +274,15 @@ export async function renderTimeline({
   scenes,
   vertical = true,
   resolution = "1080p",
-  captionColor = "#FFE01B",
+  captionColor,
+  brand,
   onProgress,
 }: {
   scenes: TimelineScene[];
   vertical?: boolean;
   resolution?: ExportResolution;
   captionColor?: string;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
@@ -293,6 +295,8 @@ export async function renderTimeline({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
   const textScale = canvas.width / 720;
+  const captionInk = captionColor ?? brand?.primaryColor ?? "#FFE01B";
+  const logo = await loadLogo(brand?.logoUrl);
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
