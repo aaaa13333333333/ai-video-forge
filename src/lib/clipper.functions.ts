@@ -231,8 +231,12 @@ export const importSourceUrl = createServerFn({ method: "POST" })
     if (!res.ok) throw new Error(`Could not fetch that link (${res.status}).`);
     const contentType = res.headers.get("content-type") ?? "";
     if (!/^video\//i.test(contentType)) {
-      throw new Error("That link is a web page, not a video file. Upload the video file instead.");
+      return {
+        path: null,
+        message: "That link is a web page, not a video file. Upload the video file instead.",
+      };
     }
+
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (!bytes.byteLength) throw new Error("That link returned an empty file.");
     if (bytes.byteLength > 200 * 1024 * 1024) {
