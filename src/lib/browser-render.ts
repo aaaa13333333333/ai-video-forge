@@ -189,7 +189,9 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
     if (e.data.size) chunks.push(e.data);
   };
 
-  const captionColor = opts.captionColor ?? "#FFE01B";
+  const brand = opts.brand;
+  const captionColor = opts.captionColor ?? brand?.primaryColor ?? "#FFE01B";
+  const logo = await loadLogo(brand?.logoUrl);
   const textScale = canvas.width / 720;
   let raf = 0;
   const draw = () => {
@@ -199,17 +201,34 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
     const scale = Math.max(canvas.width / vw, canvas.height / vh);
     const dw = vw * scale;
     const dh = vh * scale;
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = brand?.secondaryColor ?? "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
 
     if (opts.hook && t - opts.start < 2.5) {
-      drawBanner(ctx, opts.hook, canvas.width, canvas.height * 0.18, 54 * textScale, captionColor);
+      drawBanner(
+        ctx,
+        opts.hook,
+        canvas.width,
+        canvas.height * 0.18,
+        54 * textScale,
+        captionColor,
+        brand?.displayFont,
+      );
     }
     const cue = opts.captions?.find((c) => t >= c.start && t <= c.end);
     if (cue) {
-      drawBanner(ctx, cue.text, canvas.width, canvas.height * 0.78, 48 * textScale, "#FFFFFF");
+      drawBanner(
+        ctx,
+        cue.text,
+        canvas.width,
+        canvas.height * 0.78,
+        48 * textScale,
+        "#FFFFFF",
+        brand?.captionFont,
+      );
     }
+    drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
 
     opts.onProgress?.(Math.min(1, (t - opts.start) / duration));
     raf = requestAnimationFrame(draw);
