@@ -33,6 +33,7 @@ import {
 } from "@/lib/browser-render";
 import { getBrandKit } from "@/lib/brand.functions";
 import { brandFromKit, type BrandKitRow, type BrandStyle } from "@/lib/brand";
+import { downloadUrl } from "@/lib/download";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -127,12 +128,50 @@ function StudioWorkspace({
   const regen = useServerFn(regenerateScript);
   const voice = useServerFn(generateVoiceover);
   const thumbs = useServerFn(generateThumbnails);
+  const makeVisual = useServerFn(generateSceneVisual);
 
   const [thumbUrls, setThumbUrls] = useState<string[]>([]);
   const [audioUrl, setAudioUrl] = useState<string | null>(
     (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ??
       null,
   );
+  const [autoStage, setAutoStage] = useState<string | null>(null);
+  const autoRan = useRef(false);
+
+  const missingVisuals = data.scenes.filter((s) => !s.image_path && !s.video_path);
+  const needsAssets = data.scenes.length > 0 && (missingVisuals.length > 0 || !audioUrl);
+
+  /** One pass that gives the project its narration voice and a picture per scene. */
+  const buildAssets = async () => {
+    if (autoStage) return;
+    try {
+      if (!audioUrl) {
+        setAutoStage("Recording the voiceover…");
+        const r = await voice({ data: { id } });
+        setAudioUrl(r.url);
+      }
+      const todo = data.scenes.filter((s) => !s.image_path && !s.video_path);
+      for (let i = 0; i < todo.length; i++) {
+        setAutoStage(`Creating the picture for scene ${i + 1} of ${todo.length}…`);
+        await makeVisual({ data: { sceneId: todo[i]!.id, quality: "draft" } });
+      }
+      setAutoStage(null);
+      onChange();
+      toast.success("Voiceover and scene pictures are ready");
+    } catch (e) {
+      setAutoStage(null);
+      onChange();
+      toast.error(e instanceof Error ? e.message : "Could not finish the voice and pictures");
+    }
+  };
+
+  // A brand-new project gets its voice and pictures without the user asking.
+  useEffect(() => {
+    if (autoRan.current || !needsAssets) return;
+    autoRan.current = true;
+    void buildAssets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsAssets]);
 
   const saving = useMutation({
     mutationFn: () => save({ data: { id, script } }),
@@ -210,6 +249,29 @@ function StudioWorkspace({
             </Button>
           </div>
           {audioUrl ? <audio src={audioUrl} controls className="w-full" /> : null}
+        </Card>
+
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg">Voice &amp; pictures</h2>
+            <span className="text-xs text-muted-foreground">
+              {data.scenes.length - missingVisuals.length} of {data.scenes.length} scenes have a
+              picture
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Mr Clipper speaks your script and paints a picture for every scene automatically. If
+            anything is still missing, start it again here.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => void buildAssets()} disabled={!!autoStage}>
+              {autoStage ??
+                (needsAssets ? "🎨 Create voice + pictures" : "✓ Voice + pictures ready")}
+            </Button>
+            {autoStage ? (
+              <span className="text-xs text-muted-foreground">This takes a minute or two.</span>
+            ) : null}
+          </div>
         </Card>
 
         <Card className="space-y-3">
@@ -509,6 +571,46 @@ function ClipperWorkspace({
             </p>
           </Card>
         ) : (
+          <>
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg">Download your Shorts</h2>
+                <span className="text-xs text-muted-foreground">
+                  {data.clips.filter((c) => c.video_path).length} of {data.clips.length} ready
+                </span>
+              </div>
+              {sourceUrl && data.project.source_path ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Each moment is cut out of your video as a vertical Short with the captions and
+                    hook burned in, then saved so you can download it any time.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <ExportAllShorts clips={data.clips} sourceUrl={sourceUrl} onChange={onChange} />
+                    {data.clips
+                      .filter((c) => c.video_path && data.urls[c.video_path])
+                      .map((c) => (
+                        <a
+                          key={c.id}
+                          href={downloadUrl(data.urls[c.video_path!]!, c.title ?? "short")}
+                          download
+                          className="chip-base text-primary"
+                        >
+                          ⬇ {c.title ?? `Short ${(c.idx ?? 0) + 1}`}
+                        </a>
+                      ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  This project points at a link, so there is no video file to cut from. Start a new
+                  clipper project and upload the video file to get downloadable Shorts.
+                </p>
+              )}
+            </Card>
+          </>
+        )}
+        {data.clips.length > 0 &&
           data.clips.map((clip) => (
             <Card key={clip.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
@@ -563,22 +665,36 @@ function ClipperWorkspace({
                 <Button variant="ghost" onClick={() => makeThumb.mutate(clip.id)}>
                   {makeThumb.isPending ? "Generating…" : "Generate thumbnail"}
                 </Button>
-                {sourceUrl && data.project.source_path ? (
-                  <ClipExportButton clip={clip} sourceUrl={sourceUrl} onChange={onChange} />
-                ) : null}
                 {clip.video_path && data.urls[clip.video_path] ? (
                   <a
-                    href={data.urls[clip.video_path]}
+                    href={downloadUrl(data.urls[clip.video_path]!, clip.title ?? "short")}
                     download
                     className="self-center text-sm font-semibold text-primary underline"
                   >
-                    Download Short
+                    ⬇ Download Short
+                  </a>
+                ) : sourceUrl && data.project.source_path ? (
+                  <ClipExportButton clip={clip} sourceUrl={sourceUrl} onChange={onChange} />
+                ) : (
+                  <span className="self-center text-xs text-muted-foreground">
+                    Upload the video file to this project to download this moment as a Short.
+                  </span>
+                )}
+                {clip.thumbnail_path && data.urls[clip.thumbnail_path] ? (
+                  <a
+                    href={downloadUrl(
+                      data.urls[clip.thumbnail_path]!,
+                      `${clip.title ?? "short"}-cover.jpg`,
+                    )}
+                    download
+                    className="self-center text-sm text-muted-foreground underline"
+                  >
+                    Download cover
                   </a>
                 ) : null}
               </div>
             </Card>
-          ))
-        )}
+          ))}
         <PublishPanel projectId={id} />
       </div>
     </div>
@@ -1033,11 +1149,11 @@ function RenderPanel({
             className={`w-full rounded-lg bg-black ${vertical ? "max-w-64" : ""}`}
           />
           <a
-            href={videoUrl}
+            href={downloadUrl(videoUrl, "mr-clipper-video")}
             download
             className="inline-block text-sm font-semibold text-primary underline"
           >
-            Download video
+            ⬇ Download video
           </a>
         </div>
       ) : null}
@@ -1045,7 +1161,67 @@ function RenderPanel({
   );
 }
 
-/** Cuts a real Short out of the uploaded source, captions burned in. */
+/** Cuts one Short out of the uploaded source with captions burned in, and stores it. */
+async function cutShort({
+  clip,
+  sourceUrl,
+  brand,
+  userId,
+  attach,
+  onProgress,
+}: {
+  clip: ProjectData["clips"][number];
+  sourceUrl: string;
+  brand: BrandStyle;
+  userId: string;
+  attach: (args: {
+    data: {
+      path: string;
+      clipId: string;
+      projectId: string;
+      name: string;
+      seconds: number;
+    };
+  }) => Promise<{ url: string | null }>;
+  onProgress: (pct: number) => void;
+}) {
+  const startS = Number(clip.start_s);
+  const endS = Number(clip.end_s);
+  const lines = ((clip.captions ?? []) as { text: string }[]).filter((c) => c.text);
+  const per = lines.length ? (endS - startS) / lines.length : 0;
+  const { blob, ext } = await renderSegment({
+    videoUrl: sourceUrl,
+    start: startS,
+    end: endS,
+    vertical: true,
+    brand,
+    hook: clip.hook,
+    captions: lines.map((c, i) => ({
+      start: startS + i * per,
+      end: startS + (i + 1) * per,
+      text: c.text,
+    })),
+    onProgress: (f) => onProgress(Math.round(f * 100)),
+  });
+  const path = await uploadRendered({
+    supabase: supabase as never,
+    userId,
+    blob,
+    ext,
+    prefix: `short-${clip.id}`,
+  });
+  const saved = await attach({
+    data: {
+      path,
+      clipId: clip.id,
+      projectId: clip.project_id as string,
+      name: clip.title ?? "Short",
+      seconds: endS - startS,
+    },
+  });
+  return saved.url;
+}
+
 function ClipExportButton({
   clip,
   sourceUrl,
@@ -1070,42 +1246,16 @@ function ClipExportButton({
     }
     setBusy(true);
     try {
-      const startS = Number(clip.start_s);
-      const endS = Number(clip.end_s);
-      const lines = ((clip.captions ?? []) as { text: string }[]).filter((c) => c.text);
-      const per = lines.length ? (endS - startS) / lines.length : 0;
-      const { blob, ext } = await renderSegment({
-        videoUrl: sourceUrl,
-        start: startS,
-        end: endS,
-        vertical: true,
+      const saved = await cutShort({
+        clip,
+        sourceUrl,
         brand,
-        hook: clip.hook,
-        captions: lines.map((c, i) => ({
-          start: startS + i * per,
-          end: startS + (i + 1) * per,
-          text: c.text,
-        })),
-        onProgress: (f) => setPct(Math.round(f * 100)),
-      });
-      const path = await uploadRendered({
-        supabase: supabase as never,
         userId: user.id,
-        blob,
-        ext,
-        prefix: `short-${clip.id}`,
+        attach,
+        onProgress: setPct,
       });
-      const saved = await attach({
-        data: {
-          path,
-          clipId: clip.id,
-          projectId: clip.project_id as string,
-          name: clip.title ?? "Short",
-          seconds: endS - startS,
-        },
-      });
-      setUrl(saved.url);
-      toast.success("Short exported to your library");
+      setUrl(saved);
+      toast.success("Short is ready to download");
       onChange();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Export failed");
@@ -1117,13 +1267,70 @@ function ClipExportButton({
   return (
     <>
       <Button variant="outline" onClick={run} disabled={busy}>
-        {busy ? `Cutting… ${pct}%` : "✂ Export Short"}
+        {busy ? `Cutting… ${pct}%` : url ? "✂ Cut again" : "✂ Make downloadable Short"}
       </Button>
       {url ? (
-        <a href={url} download className="self-center text-sm font-semibold text-primary underline">
-          Download
+        <a
+          href={downloadUrl(url, clip.title ?? "short")}
+          download
+          className="self-center text-sm font-semibold text-primary underline"
+        >
+          ⬇ Download Short
         </a>
       ) : null}
     </>
+  );
+}
+
+/** Cuts every remaining moment into a Short, one after another. */
+function ExportAllShorts({
+  clips,
+  sourceUrl,
+  onChange,
+}: {
+  clips: ProjectData["clips"];
+  sourceUrl: string;
+  onChange: () => void;
+}) {
+  const { user } = useAuth();
+  const brand = useBrandStyle();
+  const attach = useServerFn(attachRenderedVideo);
+  const [stage, setStage] = useState<string | null>(null);
+
+  const todo = clips.filter((c) => !c.video_path);
+  if (!todo.length) return null;
+
+  const run = async () => {
+    if (!user) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        setStage(`Cutting Short ${i + 1} of ${todo.length}…`);
+        await cutShort({
+          clip: todo[i]!,
+          sourceUrl,
+          brand,
+          userId: user.id,
+          attach,
+          onProgress: (p) => setStage(`Cutting Short ${i + 1} of ${todo.length} · ${p}%`),
+        });
+      }
+      setStage(null);
+      onChange();
+      toast.success("All Shorts are ready to download");
+    } catch (e) {
+      setStage(null);
+      onChange();
+      toast.error(e instanceof Error ? e.message : "Could not cut all the Shorts");
+    }
+  };
+
+  return (
+    <Button onClick={() => void run()} disabled={!!stage}>
+      {stage ?? `✂ Make all ${todo.length} Shorts downloadable`}
+    </Button>
   );
 }

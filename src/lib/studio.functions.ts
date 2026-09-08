@@ -202,23 +202,25 @@ export const getProject = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { signedUrls } = await import("./storage.server");
-    const [{ data: project }, { data: scenes }, { data: clips }, { data: jobs }] = await Promise.all([
-      context.supabase.from("projects").select("*").eq("id", data.id).maybeSingle(),
-      context.supabase.from("scenes").select("*").eq("project_id", data.id).order("idx"),
-      context.supabase.from("clips").select("*").eq("project_id", data.id).order("idx"),
-      context.supabase
-        .from("jobs")
-        .select("*")
-        .eq("project_id", data.id)
-        .order("created_at", { ascending: false }),
-    ]);
+    const [{ data: project }, { data: scenes }, { data: clips }, { data: jobs }] =
+      await Promise.all([
+        context.supabase.from("projects").select("*").eq("id", data.id).maybeSingle(),
+        context.supabase.from("scenes").select("*").eq("project_id", data.id).order("idx"),
+        context.supabase.from("clips").select("*").eq("project_id", data.id).order("idx"),
+        context.supabase
+          .from("jobs")
+          .select("*")
+          .eq("project_id", data.id)
+          .order("created_at", { ascending: false }),
+      ]);
     if (!project) throw new Error("Project not found");
 
     const urls = await signedUrls([
       project.source_path,
+      project.video_path,
       (project.meta as Record<string, unknown>)?.["audio_path"] as string | undefined,
-      ...(scenes ?? []).flatMap((s) => [s.image_path, s.video_path]),
-      ...(clips ?? []).map((c) => c.thumbnail_path),
+      ...(scenes ?? []).flatMap((s) => [s.image_path, s.video_path, s.audio_path]),
+      ...(clips ?? []).flatMap((c) => [c.thumbnail_path, c.video_path]),
     ]);
 
     return { project, scenes: scenes ?? [], clips: clips ?? [], jobs: jobs ?? [], urls };
@@ -255,7 +257,7 @@ export const regenerateScript = createServerFn({ method: "POST" })
     const { data: result } = await generateJson<ScriptResult>({
       system: scriptSystemPrompt(
         brief,
-        (((project.meta as Record<string, unknown>)?.["brand"] as BrandRow | null) ?? null),
+        ((project.meta as Record<string, unknown>)?.["brand"] as BrandRow | null) ?? null,
       ),
       content: `${brief.prompt}\n\nPrevious script:\n${project.script ?? ""}\n\nRevision request: ${
         data.instruction ?? "Write a stronger version with a sharper hook and tighter pacing."
@@ -320,7 +322,9 @@ export const saveScript = createServerFn({ method: "POST" })
 export const generateSceneVisual = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ sceneId: z.string().uuid(), quality: z.enum(["draft", "final"]).default("draft") }).parse(data),
+    z
+      .object({ sceneId: z.string().uuid(), quality: z.enum(["draft", "final"]).default("draft") })
+      .parse(data),
   )
   .handler(async ({ data, context }) => {
     const { generateImage } = await import("./ai-providers.server");
@@ -338,7 +342,9 @@ export const generateSceneVisual = createServerFn({ method: "POST" })
     const prompt = [
       scene.visual,
       `Style: ${project?.style ?? "cinematic"}.`,
-      vertical ? "Vertical 9:16 composition with the subject in the safe centre." : "Wide 16:9 composition.",
+      vertical
+        ? "Vertical 9:16 composition with the subject in the safe centre."
+        : "Wide 16:9 composition.",
       "Photographic, high detail, no text, no watermark, no logos.",
     ].join(" ");
 
@@ -566,7 +572,10 @@ export const pollSceneVideo = createServerFn({ method: "POST" })
       bytes,
       contentType: "video/mp4",
     });
-    await context.supabase.from("scenes").update({ video_path: path }).eq("id", result["scene_id"]!);
+    await context.supabase
+      .from("scenes")
+      .update({ video_path: path })
+      .eq("id", result["scene_id"]!);
     await context.supabase
       .from("jobs")
       .update({ status: "completed", progress: 100, result: { ...result, video_path: path } })
