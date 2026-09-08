@@ -55,16 +55,31 @@ export function scenePrompt(
   scene: { visual?: string | null; camera?: string | null; narration?: string | null },
   style: string,
   first: boolean,
+  brandNote?: string,
 ) {
   const base = [
     scene.visual ?? "A cinematic establishing shot",
     `Camera: ${scene.camera ?? "slow push in"}.`,
     `Style: ${style}. Single continuous shot, no scene cuts.`,
+    brandNote ?? "",
     "No dialogue and no on-screen text. Ambient sound and light score only.",
     "Consider micro-detail, expression and timing.",
-  ];
+  ].filter(Boolean);
   if (!first) base.unshift("The scene continues, cutting to the next beat:");
   return base.join(" ");
+}
+
+/** Colour-grade instruction built from the project's saved Brand Kit snapshot. */
+export function brandNoteFor(meta: unknown) {
+  const brand = (meta as Record<string, unknown> | null)?.["brand"] as Record<
+    string,
+    unknown
+  > | null;
+  if (!brand) return undefined;
+  const primary = (brand["primary_color"] as string | null) ?? null;
+  const secondary = (brand["secondary_color"] as string | null) ?? null;
+  if (!primary && !secondary) return undefined;
+  return `Colour grade and props should harmonise with the brand palette ${primary ?? ""} ${secondary ?? ""}.`.trim();
 }
 
 /** Builds the per-scene prompt/duration plan for a create project. */
