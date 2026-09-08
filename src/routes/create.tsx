@@ -205,6 +205,56 @@ function Create() {
     <AppShell>
       <PageHead eyebrow="AI Video Maker" title="What do you want to create?" />
 
+      {preset && (
+        <Card className="mb-6 flex flex-wrap items-center gap-4">
+          <div className="text-3xl">{preset.emoji}</div>
+          <div className="min-w-40 flex-1">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Template</p>
+            <h2 className="text-lg" style={{ fontFamily: fontStack(brand.displayFont) }}>
+              {preset.name}
+            </h2>
+            <p className="text-sm text-muted-foreground">{preset.description}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt={`${brand.brandName ?? "Brand"} logo`}
+                className="h-10 w-10 rounded-lg object-contain"
+              />
+            )}
+            <div className="flex gap-1">
+              <span
+                className="h-6 w-6 rounded-full border border-border"
+                style={{ background: brand.primaryColor }}
+                title={brand.primaryColor}
+              />
+              <span
+                className="h-6 w-6 rounded-full border border-border"
+                style={{ background: brand.secondaryColor }}
+                title={brand.secondaryColor}
+              />
+            </div>
+            <button
+              onClick={() => setUseBrand((b) => !b)}
+              className={`chip-base ${useBrand ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}
+            >
+              {useBrand ? "Brand Kit on" : "Brand Kit off"}
+            </button>
+          </div>
+          <p className="w-full text-xs text-muted-foreground">
+            {useBrand
+              ? `Your colours, ${brand.displayFont} titles, ${brand.captionFont} captions${logoUrl ? " and logo watermark" : ""} are applied to this template. `
+              : "Running this template without your brand styling. "}
+            <Link to="/brand-kit" className="text-primary underline">
+              Edit Brand Kit
+            </Link>
+          </p>
+        </Card>
+      )}
+
+
+
       <ol className="mb-8 flex flex-wrap gap-2">
         {STEPS.map((s, i) => (
           <li key={s}>
