@@ -419,6 +419,10 @@ export async function renderTimeline({
     voice?.pause();
   }
 
+  if (brand?.outroText) await holdCard(brand.outroText, 1.8);
+
+
+
   const blob = await new Promise<Blob>((resolve) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
     recorder.stop();
