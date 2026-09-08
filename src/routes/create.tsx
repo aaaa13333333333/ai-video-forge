@@ -253,8 +253,6 @@ function Create() {
         </Card>
       )}
 
-
-
       <ol className="mb-8 flex flex-wrap gap-2">
         {STEPS.map((s, i) => (
           <li key={s}>
@@ -408,8 +406,8 @@ function Create() {
             ))}
           </dl>
           <p className="text-sm text-muted-foreground">
-            Mr Clipper writes the hook, script, scenes, titles, descriptions and hashtags first — you
-            approve the concept before any expensive visuals are generated.
+            Mr Clipper writes the hook, script, scenes, titles, descriptions and hashtags first —
+            you approve the concept before any expensive visuals are generated.
           </p>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={() => setStep(3)}>
