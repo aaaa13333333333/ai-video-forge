@@ -720,17 +720,35 @@ function ClipperWorkspace({
             </Card>
           </>
         )}
+        {data.clips.length > 0 && (
+          <>
+            <ClipLeaderboard clips={data.clips as never} />
+            <RejectedExplorer projectId={data.project.id} />
+          </>
+        )}
         {data.clips.length > 0 &&
           data.clips.map((clip) => (
             <Card key={clip.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold">{clip.title}</div>
+                  <div className="flex items-center gap-2 font-semibold">
+                    <ViralScore
+                      score={
+                        (clip as unknown as { viral_score?: number }).viral_score ?? clip.score ?? 0
+                      }
+                      scores={(clip as unknown as { scores?: FactorScores }).scores ?? {}}
+                    />
+                    {clip.title}
+                  </div>
                   <div className="text-xs text-muted-foreground">
-                    {Number(clip.start_s).toFixed(0)}s – {Number(clip.end_s).toFixed(0)}s · score{" "}
+                    {Number(clip.start_s).toFixed(0)}s – {Number(clip.end_s).toFixed(0)}s · quality{" "}
                     {clip.score}
+                    {(clip as unknown as { speaker?: string }).speaker
+                      ? ` · ${(clip as unknown as { speaker?: string }).speaker}`
+                      : ""}
                   </div>
                 </div>
+
                 {clip.thumbnail_path && data.urls[clip.thumbnail_path] ? (
                   <img
                     src={data.urls[clip.thumbnail_path]}
