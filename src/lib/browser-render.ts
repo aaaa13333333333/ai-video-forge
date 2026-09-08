@@ -441,11 +441,13 @@ export async function joinSegments({
   urls,
   vertical = true,
   resolution = "1080p",
+  brand,
   onProgress,
 }: {
   urls: string[];
   vertical?: boolean;
   resolution?: ExportResolution;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
@@ -458,6 +460,7 @@ export async function joinSegments({
   canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
+  const logo = await loadLogo(brand?.logoUrl);
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
