@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import logoAsset from "@/assets/mr-clipper-logo.png.asset.json";
 
 const NAV = [
   { to: "/", label: "Dashboard" },
@@ -22,9 +23,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:flex">
       <aside className="lg:sticky lg:top-0 lg:h-screen lg:w-64 shrink-0 border-b border-border lg:border-b-0 lg:border-r bg-surface/60 backdrop-blur">
         <div className="flex items-center gap-2 px-5 py-5">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground font-display text-lg">
-            M
-          </span>
+          <img
+            src={logoAsset.url}
+            alt="Mr Clipper logo"
+            className="h-10 w-10 rounded-lg object-cover"
+          />
           <div className="leading-tight">
             <div className="font-display text-sm tracking-tight">MR CLIPPER</div>
             <div className="text-[11px] text-muted-foreground">Create. Clip. Repurpose.</div>
