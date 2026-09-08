@@ -1150,11 +1150,11 @@ function RenderPanel({
             className={`w-full rounded-lg bg-black ${vertical ? "max-w-64" : ""}`}
           />
           <a
-            href={videoUrl}
+            href={downloadUrl(videoUrl, "mr-clipper-video")}
             download
             className="inline-block text-sm font-semibold text-primary underline"
           >
-            Download video
+            ⬇ Download video
           </a>
         </div>
       ) : null}
