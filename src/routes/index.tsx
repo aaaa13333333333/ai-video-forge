@@ -34,15 +34,22 @@ const STATS = [
 function Dashboard() {
   return (
     <AppShell>
-      <div className="mb-10">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-primary">
-          AI Video Creation &amp; Repurposing Platform
-        </p>
-        <h1 className="text-4xl sm:text-5xl">Create. Clip. Repurpose. Publish.</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Idea → AI video → clips → edit → captions → repurpose → export. Pick where you are
-          starting from.
-        </p>
+      <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-center">
+        <img
+          src={logoAsset.url}
+          alt="Mr Clipper logo"
+          className="h-28 w-28 shrink-0 rounded-2xl object-cover sm:h-32 sm:w-32"
+        />
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-primary">
+            AI Video Creation &amp; Repurposing Platform
+          </p>
+          <h1 className="text-4xl sm:text-5xl">Create. Clip. Repurpose. Publish.</h1>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Idea → AI video → clips → edit → captions → repurpose → export. Pick where you are
+            starting from.
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
