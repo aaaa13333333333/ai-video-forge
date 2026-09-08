@@ -8,6 +8,8 @@
  * timeline with its narration.
  */
 
+import { DEFAULT_BRAND, fontStack, type BrandStyle } from "./brand";
+
 export type CaptionCue = { start: number; end: number; text: string };
 
 export type ExportResolution = "720p" | "1080p";
@@ -21,6 +23,7 @@ export type RenderOptions = {
   captions?: CaptionCue[];
   hook?: string | null;
   captionColor?: string;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 };
 
