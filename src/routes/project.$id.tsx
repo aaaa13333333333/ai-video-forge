@@ -17,8 +17,20 @@ import {
   pollSceneVideo,
 } from "@/lib/studio.functions";
 import { analyzeSource, generateClipThumbnail } from "@/lib/clipper.functions";
-import { startFinalRender, pollFinalRender, attachRenderedVideo, getRenderState } from "@/lib/render.functions";
-import { renderSegment, renderTimeline, uploadRendered, pickMimeType } from "@/lib/browser-render";
+import {
+  startFinalRender,
+  pollFinalRender,
+  attachRenderedVideo,
+  getRenderState,
+} from "@/lib/render.functions";
+import {
+  renderSegment,
+  renderTimeline,
+  joinSegments,
+  uploadRendered,
+  pickMimeType,
+} from "@/lib/browser-render";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -32,7 +44,10 @@ export const Route = createFileRoute("/project/$id")({
           "Edit the script, generate scene visuals, voiceover, AI clips and thumbnails, then export your video.",
       },
       { property: "og:title", content: "Project workspace — Mr Clipper" },
-      { property: "og:description", content: "Script, scenes, voice, visuals and export in one place." },
+      {
+        property: "og:description",
+        content: "Script, scenes, voice, visuals and export in one place.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -112,7 +127,8 @@ function StudioWorkspace({
 
   const [thumbUrls, setThumbUrls] = useState<string[]>([]);
   const [audioUrl, setAudioUrl] = useState<string | null>(
-    (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ?? null,
+    (data.urls as Record<string, string>)[(meta as Record<string, string>)["audio_path"] ?? ""] ??
+      null,
   );
 
   const saving = useMutation({
@@ -179,7 +195,11 @@ function StudioWorkspace({
             <Button onClick={() => saving.mutate()} disabled={saving.isPending}>
               Save script
             </Button>
-            <Button variant="outline" onClick={() => regenerating.mutate()} disabled={regenerating.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => regenerating.mutate()}
+              disabled={regenerating.isPending}
+            >
               {regenerating.isPending ? "Rewriting…" : "Regenerate"}
             </Button>
             <Button variant="ghost" onClick={() => voicing.mutate()} disabled={voicing.isPending}>
@@ -211,7 +231,6 @@ function StudioWorkspace({
           onChange={onChange}
         />
 
-
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Scenes</h2>
@@ -221,7 +240,6 @@ function StudioWorkspace({
             <SceneCard key={scene.id} scene={scene} urls={data.urls} onChange={onChange} />
           ))}
         </Card>
-
       </div>
 
       <div className="space-y-5">
@@ -378,7 +396,12 @@ function SceneCard({
         <strong className="text-foreground">Narration:</strong> “{scene.narration}”
       </p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {[scene.transition, scene.camera, scene.overlay ? `Overlay: ${scene.overlay}` : null, scene.media_source]
+        {[
+          scene.transition,
+          scene.camera,
+          scene.overlay ? `Overlay: ${scene.overlay}` : null,
+          scene.media_source,
+        ]
           .filter(Boolean)
           .map((t) => (
             <span key={t as string} className="rounded-full bg-surface-2 px-2.5 py-1">
@@ -445,7 +468,12 @@ function ClipperWorkspace({
       <div className="space-y-5">
         <Card className="space-y-4">
           {sourceUrl && data.project.source_path ? (
-            <video ref={videoRef} src={sourceUrl} controls className="w-full rounded-lg bg-surface-2" />
+            <video
+              ref={videoRef}
+              src={sourceUrl}
+              controls
+              className="w-full rounded-lg bg-surface-2"
+            />
           ) : (
             <p className="text-sm text-muted-foreground">
               Source: {data.project.source_url ?? "not set"}
@@ -594,7 +622,10 @@ function FinalPreview({
 
   const loop = () => {
     const audio = audioRef.current;
-    const t = audio && !audio.paused ? audio.currentTime : (performance.now() - startedAt.current) / 1000 + offset.current;
+    const t =
+      audio && !audio.paused
+        ? audio.currentTime
+        : (performance.now() - startedAt.current) / 1000 + offset.current;
     if (t >= total) {
       stop(0);
       return;
@@ -660,7 +691,11 @@ function FinalPreview({
             className="h-full w-full object-cover"
           />
         ) : currentImage ? (
-          <img src={currentImage} alt={current?.visual ?? ""} className="h-full w-full object-cover" />
+          <img
+            src={currentImage}
+            alt={current?.visual ?? ""}
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
             {hasMedia
@@ -685,7 +720,9 @@ function FinalPreview({
       </div>
 
       <div className="flex items-center gap-3">
-        <Button onClick={() => (playing ? stop() : play())}>{playing ? "❚❚ Pause" : "▶ Play"}</Button>
+        <Button onClick={() => (playing ? stop() : play())}>
+          {playing ? "❚❚ Pause" : "▶ Play"}
+        </Button>
         <input
           type="range"
           min={0}
@@ -756,13 +793,18 @@ function RenderPanel({
   const [stage, setStage] = useState<string>("");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [quality, setQuality] = useState<"draft" | "final">("draft");
+  const [quality, setQuality] = useState<"draft" | "hd" | "full">("draft");
+  const [parts, setParts] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
     state({ data: { projectId: id } }).then((r) => {
       if (!alive) return;
       if (r.url) setVideoUrl(r.url);
+      const segs = ((r as { segments?: { url: string | null }[] }).segments ?? [])
+        .map((s) => s.url)
+        .filter((u): u is string => !!u);
+      setParts(segs);
       if (r.job && (r.job.status === "running" || r.job.status === "queued")) {
         setJobId(r.job.id);
         setProgress(r.job.progress);
@@ -785,11 +827,20 @@ function RenderPanel({
           setProgress(100);
           setStage("Done");
           setVideoUrl(r.url ?? null);
+          const segs = (r.segments ?? [])
+            .map((s: { url: string | null }) => s.url)
+            .filter((u): u is string => !!u);
+          setParts(segs);
           setJobId(null);
-          toast.success("Your video is rendered");
+          toast.success(
+            segs.length > 1
+              ? `Rendered in ${segs.length} parts — join them into one video`
+              : "Your video is rendered",
+          );
           onChange();
           return;
         }
+
         if (r.status === "failed") {
           setJobId(null);
           setStage("");
@@ -842,8 +893,10 @@ function RenderPanel({
       const { blob, ext } = await renderTimeline({
         scenes: list,
         vertical,
+        resolution: quality === "draft" ? "720p" : "1080p",
         onProgress: (f) => setProgress(Math.round(f * 100)),
       });
+
       const path = await uploadRendered({
         supabase: supabase as never,
         userId: user.id,
@@ -861,6 +914,44 @@ function RenderPanel({
       onChange();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  /** Long videos come back as parts; this records them into one finished file. */
+  const joinParts = async () => {
+    if (!user || parts.length < 2) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    setExporting(true);
+    setStage("Joining your parts into one video");
+    try {
+      const { blob, ext } = await joinSegments({
+        urls: parts,
+        vertical,
+        resolution: quality === "draft" ? "720p" : "1080p",
+        onProgress: (f) => setProgress(Math.round(f * 100)),
+      });
+      const path = await uploadRendered({
+        supabase: supabase as never,
+        userId: user.id,
+        blob,
+        ext,
+        prefix: `full-${id}`,
+      });
+      const saved = await attach({
+        data: { path, projectId: id, name: "Full video", seconds: undefined },
+      });
+      setVideoUrl(saved.url);
+      setProgress(100);
+      setStage("Done");
+      toast.success("Full video saved to your library");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not join the parts");
     } finally {
       setExporting(false);
     }
@@ -885,16 +976,23 @@ function RenderPanel({
         <Button variant="outline" onClick={exportTimeline} disabled={busy}>
           {exporting ? "Recording…" : "⬇ Export timeline"}
         </Button>
+        {parts.length > 1 ? (
+          <Button variant="outline" onClick={joinParts} disabled={busy}>
+            {exporting ? "Joining…" : `🔗 Join ${parts.length} parts into one video`}
+          </Button>
+        ) : null}
         <div className="flex gap-1 text-xs">
-          {(["draft", "final"] as const).map((q) => (
+          {(["draft", "hd", "full"] as const).map((q) => (
             <button
               key={q}
               onClick={() => setQuality(q)}
               className={`rounded-full px-3 py-1 ${
-                quality === q ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+                quality === q
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground"
               }`}
             >
-              {q === "draft" ? "Draft 360p" : "Final 720p"}
+              {q === "draft" ? "Draft 360p" : q === "hd" ? "HD 720p" : "Full 1080p"}
             </button>
           ))}
         </div>

@@ -10,16 +10,30 @@
 
 export type CaptionCue = { start: number; end: number; text: string };
 
+export type ExportResolution = "720p" | "1080p";
+
 export type RenderOptions = {
   videoUrl: string;
   start: number;
   end: number;
   vertical?: boolean;
+  resolution?: ExportResolution;
   captions?: CaptionCue[];
   hook?: string | null;
   captionColor?: string;
   onProgress?: (fraction: number) => void;
 };
+
+/** Pixel size of the output frame for a shape + quality. */
+export function frameSize(vertical: boolean, resolution: ExportResolution = "1080p") {
+  const long = resolution === "1080p" ? 1920 : 1280;
+  const short = resolution === "1080p" ? 1080 : 720;
+  return vertical ? { width: short, height: long } : { width: long, height: short };
+}
+
+function bitrateFor(resolution: ExportResolution) {
+  return resolution === "1080p" ? 12_000_000 : 6_000_000;
+}
 
 export function pickMimeType() {
   const candidates = [
@@ -89,9 +103,11 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
 
   const duration = Math.max(0.5, Math.min(opts.end, video.duration || opts.end) - opts.start);
   const vertical = opts.vertical !== false;
+  const resolution = opts.resolution ?? "1080p";
+  const size = frameSize(vertical, resolution);
   const canvas = document.createElement("canvas");
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
 
@@ -112,12 +128,16 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
   }
 
   const chunks: Blob[] = [];
-  const recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const recorder = new MediaRecorder(canvasStream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
   recorder.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
 
   const captionColor = opts.captionColor ?? "#FFE01B";
+  const textScale = canvas.width / 720;
   let raf = 0;
   const draw = () => {
     const t = video.currentTime;
@@ -131,12 +151,13 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
     ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
 
     if (opts.hook && t - opts.start < 2.5) {
-      drawBanner(ctx, opts.hook, canvas.width, canvas.height * 0.18, 54, captionColor);
+      drawBanner(ctx, opts.hook, canvas.width, canvas.height * 0.18, 54 * textScale, captionColor);
     }
     const cue = opts.captions?.find((c) => t >= c.start && t <= c.end);
     if (cue) {
-      drawBanner(ctx, cue.text, canvas.width, canvas.height * 0.78, 48, "#FFFFFF");
+      drawBanner(ctx, cue.text, canvas.width, canvas.height * 0.78, 48 * textScale, "#FFFFFF");
     }
+
     opts.onProgress?.(Math.min(1, (t - opts.start) / duration));
     raf = requestAnimationFrame(draw);
   };
@@ -180,22 +201,26 @@ export type TimelineScene = {
 export async function renderTimeline({
   scenes,
   vertical = true,
+  resolution = "1080p",
   captionColor = "#FFE01B",
   onProgress,
 }: {
   scenes: TimelineScene[];
   vertical?: boolean;
+  resolution?: ExportResolution;
   captionColor?: string;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
   if (!mimeType) throw new Error("This browser cannot record video. Try Chrome or Edge.");
 
+  const size = frameSize(vertical, resolution);
   const canvas = document.createElement("canvas");
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
+  const textScale = canvas.width / 720;
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
@@ -203,10 +228,14 @@ export async function renderTimeline({
   dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
 
   const chunks: Blob[] = [];
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
   recorder.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
+
   recorder.start(500);
 
   const total = scenes.reduce((s, x) => s + x.seconds, 0) || 1;
@@ -270,8 +299,16 @@ export async function renderTimeline({
           }
         }
         if (scene.narration) {
-          drawBanner(ctx, scene.narration, canvas.width, canvas.height * 0.8, 42, captionColor);
+          drawBanner(
+            ctx,
+            scene.narration,
+            canvas.width,
+            canvas.height * 0.8,
+            42 * textScale,
+            captionColor,
+          );
         }
+
         onProgress?.(Math.min(1, (elapsed + local) / total));
         if (local >= scene.seconds) {
           resolve();
@@ -296,7 +333,109 @@ export async function renderTimeline({
   return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
 }
 
+/**
+ * Joins the rendered parts of a long video into ONE finished file, with sound,
+ * at the requested resolution. Each part plays end to end while the canvas is
+ * recorded, so the result is a single continuous full-length video.
+ */
+export async function joinSegments({
+  urls,
+  vertical = true,
+  resolution = "1080p",
+  onProgress,
+}: {
+  urls: string[];
+  vertical?: boolean;
+  resolution?: ExportResolution;
+  onProgress?: (fraction: number) => void;
+}): Promise<{ blob: Blob; ext: string }> {
+  const mimeType = pickMimeType();
+  if (!mimeType) throw new Error("This browser cannot join video. Try Chrome or Edge.");
+  if (!urls.length) throw new Error("There are no parts to join yet.");
+
+  const size = frameSize(vertical, resolution);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not prepare the canvas.");
+
+  const audioCtx = new AudioContext();
+  const dest = audioCtx.createMediaStreamDestination();
+  const stream = canvas.captureStream(30);
+  dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+
+  const chunks: Blob[] = [];
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
+  recorder.ondataavailable = (e) => {
+    if (e.data.size) chunks.push(e.data);
+  };
+  recorder.start(500);
+
+  for (let i = 0; i < urls.length; i++) {
+    const video = document.createElement("video");
+    video.src = urls[i] as string;
+    video.crossOrigin = "anonymous";
+    video.playsInline = true;
+    video.preload = "auto";
+    await new Promise<void>((resolve) => {
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => resolve();
+    });
+    try {
+      audioCtx.createMediaElementSource(video).connect(dest);
+    } catch {
+      /* part exported without sound if the browser blocks audio capture */
+    }
+    await video.play().catch(() => undefined);
+
+    let raf = 0;
+    const draw = () => {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (vw && vh) {
+        const scale = Math.max(canvas.width / vw, canvas.height / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      }
+      const part = video.duration ? video.currentTime / video.duration : 0;
+      onProgress?.(Math.min(1, (i + part) / urls.length));
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (video.ended || (video.duration && video.currentTime >= video.duration - 0.05)) {
+          resolve();
+        } else {
+          setTimeout(check, 100);
+        }
+      };
+      video.onended = () => resolve();
+      check();
+    });
+    cancelAnimationFrame(raf);
+    video.pause();
+  }
+
+  const blob = await new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+    recorder.stop();
+  });
+  stream.getTracks().forEach((t) => t.stop());
+  await audioCtx.close().catch(() => undefined);
+  return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
+}
+
 /** Uploads a rendered file to the user's private media storage. */
+
 export async function uploadRendered({
   supabase,
   userId,

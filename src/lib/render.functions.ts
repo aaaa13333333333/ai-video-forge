@@ -26,25 +26,11 @@ type RenderResult = {
   resolution?: string;
   batch?: string;
   attempts?: number;
+  segments?: string[];
+  seg_seconds?: number;
 };
 
-const MAX_SCENES = 5; // ~40s cumulative is the model's practical ceiling
-
-function scenePrompt(
-  scene: { visual?: string | null; camera?: string | null; narration?: string | null },
-  style: string,
-  first: boolean,
-) {
-  const base = [
-    scene.visual ?? "A cinematic establishing shot",
-    `Camera: ${scene.camera ?? "slow push in"}.`,
-    `Style: ${style}. Single continuous shot, no scene cuts.`,
-    "No dialogue and no on-screen text. Ambient sound and light score only.",
-    "Consider micro-detail, expression and timing.",
-  ];
-  if (!first) base.unshift("The scene continues, cutting to the next beat:");
-  return base.join(" ");
-}
+const QUALITY = z.enum(["draft", "hd", "full", "final"]).default("hd");
 
 /** Starts (or restarts) the continuous AI render for a create project. */
 export const startFinalRender = createServerFn({ method: "POST" })
@@ -53,69 +39,23 @@ export const startFinalRender = createServerFn({ method: "POST" })
     z
       .object({
         projectId: z.string().uuid(),
-        quality: z.enum(["draft", "final"]).default("draft"),
+        quality: QUALITY,
       })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { startVideoJob } = await import("./ai-providers.server");
+    const { startRenderJob, hasActiveRender, resolutionFor } = await import("./render.server");
 
-    const { data: project } = await context.supabase
-      .from("projects")
-      .select("*")
-      .eq("id", data.projectId)
-      .maybeSingle();
-    if (!project) throw new Error("Project not found");
-    if (project.kind !== "create") throw new Error("Only AI Video Maker projects can be rendered.");
-
-    const { data: scenes } = await context.supabase
-      .from("scenes")
-      .select("*")
-      .eq("project_id", data.projectId)
-      .order("idx");
-    const list = (scenes ?? []).slice(0, MAX_SCENES);
-    if (!list.length) throw new Error("Generate the scenes first, then render.");
-
-    const { data: running } = await context.supabase
-      .from("jobs")
-      .select("id")
-      .eq("project_id", data.projectId)
-      .eq("type", "FINAL_RENDER")
-      .in("status", ["queued", "running"])
-      .limit(1);
-    if (running?.length) throw new Error("A render is already running for this video.");
-
-    const style = project.style ?? "cinematic";
-    const steps = list.map((s, i) => scenePrompt(s, style, i === 0));
-    const seconds = list.map((s) => {
-      const raw = Math.round(Number(s.end_s) - Number(s.start_s));
-      return Math.max(4, Math.min(8, Number.isFinite(raw) && raw > 0 ? raw : 6));
+    if (await hasActiveRender(context.supabase, data.projectId)) {
+      throw new Error("A render is already running for this video.");
+    }
+    const started = await startRenderJob({
+      supabase: context.supabase,
+      userId: context.userId,
+      projectId: data.projectId,
+      quality: data.quality,
     });
-    const resolution = data.quality === "draft" ? "360p" : "720p";
-
-    const { id, provider } = await startVideoJob({
-      prompt: steps[0] as string,
-      seconds: seconds[0] as number,
-      resolution: resolution as "360p" | "720p",
-      aspectRatio: (project.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16",
-    });
-
-    const { data: job, error } = await context.supabase
-      .from("jobs")
-      .insert({
-        user_id: context.userId,
-        project_id: data.projectId,
-        type: "FINAL_RENDER",
-        status: "running",
-        provider: provider.model,
-        progress: 5,
-        result: { step: 0, steps, seconds, gateway_id: id, quality: data.quality, resolution },
-      })
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-
-    return { jobId: job.id as string, totalSteps: steps.length, provider: provider.model };
+    return { ...started, resolution: resolutionFor(data.quality) };
   });
 
 /** Advances the render one hop per call; returns the finished MP4 when done. */
@@ -123,10 +63,7 @@ export const pollFinalRender = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ jobId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { getVideoJob, downloadVideo, startVideoExtension } = await import(
-      "./ai-providers.server"
-    );
-    const { uploadMedia, signedUrl } = await import("./storage.server");
+    const { advanceRenderJob } = await import("./render.server");
 
     const { data: job } = await context.supabase
       .from("jobs")
@@ -134,97 +71,23 @@ export const pollFinalRender = createServerFn({ method: "POST" })
       .eq("id", data.jobId)
       .maybeSingle();
     if (!job) throw new Error("Render not found");
-    const result = (job.result ?? {}) as RenderResult;
-    const steps = result.steps ?? [];
-    const step = result.step ?? 0;
-    const total = steps.length || 1;
 
-    if (job.status === "completed") {
-      return {
-        status: "completed" as const,
-        url: await signedUrl(result.video_path),
-        step: total,
-        total,
-      };
-    }
-    if (job.status === "failed") {
-      return { status: "failed" as const, error: job.error ?? "Render failed", step, total };
-    }
-
-    const remote = await getVideoJob(result.gateway_id as string);
-    if (remote.status === "failed") {
-      const message = remote.error?.message ?? "Render failed";
-      await context.supabase.from("jobs").update({ status: "failed", error: message }).eq("id", job.id);
-      return { status: "failed" as const, error: message, step, total };
-    }
-    if (remote.status !== "completed") {
-      const progress = Math.round(((step + (remote.progress ?? 0) / 100) / total) * 100);
-      await context.supabase.from("jobs").update({ progress }).eq("id", job.id);
-      return { status: "running" as const, progress, step, total };
-    }
-
-    const bytes = await downloadVideo(result.gateway_id as string);
-    const isLast = step + 1 >= total;
-
-    if (isLast) {
-      const path = await uploadMedia({
-        userId: context.userId,
-        path: `renders/${job.project_id}-${Date.now()}.mp4`,
-        bytes,
-        contentType: "video/mp4",
-      });
-      await context.supabase
-        .from("projects")
-        .update({ video_path: path, status: "Rendered" })
-        .eq("id", job.project_id as string);
-      await context.supabase.from("assets").insert({
-        user_id: context.userId,
-        project_id: job.project_id,
-        kind: "video",
-        name: "Final video",
-        path,
-        meta: { provider: job.provider, scenes: total, quality: result.quality },
-      });
-      await context.supabase
-        .from("jobs")
-        .update({
-          status: "completed",
-          progress: 100,
-          result: { ...result, step: total, video_path: path },
-        })
-        .eq("id", job.id);
-      return { status: "completed" as const, url: await signedUrl(path), step: total, total };
-    }
-
-    // Keep the merged intermediate so a failed hop can be resumed, then extend it.
-    const mergedPath = await uploadMedia({
+    const outcome = await advanceRenderJob({
+      supabase: context.supabase,
       userId: context.userId,
-      path: `renders/${job.project_id}-part${step + 1}.mp4`,
-      bytes,
-      contentType: "video/mp4",
+      job: job as never,
     });
-    const nextSeconds = (result.seconds ?? [])[step + 1] ?? 6;
-    const next = await startVideoExtension({
-      videoBytes: bytes,
-      prompt: steps[step + 1] as string,
-      seconds: Math.max(3, Math.min(10, nextSeconds)),
-      resolution: (result.resolution ?? "360p") as "360p" | "720p",
-    });
-    await context.supabase
-      .from("jobs")
-      .update({
-        progress: Math.round(((step + 1) / total) * 100),
-        result: { ...result, step: step + 1, gateway_id: next.id, merged_path: mergedPath },
-      })
-      .eq("id", job.id);
-
     return {
-      status: "running" as const,
-      progress: Math.round(((step + 1) / total) * 100),
-      step: step + 1,
-      total,
+      status: outcome.status,
+      progress: outcome.progress,
+      step: outcome.step,
+      total: outcome.total,
+      url: outcome.url ?? null,
+      segments: outcome.segments ?? [],
+      error: outcome.error,
     };
   });
+
 
 /** Registers a file the browser recorded (studio export or a real clipper cut). */
 export const attachRenderedVideo = createServerFn({ method: "POST" })
@@ -276,7 +139,7 @@ export const getRenderState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ projectId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { signedUrl } = await import("./storage.server");
+    const { signedUrl, signedUrls } = await import("./storage.server");
     const { data: job } = await context.supabase
       .from("jobs")
       .select("*")
@@ -291,6 +154,8 @@ export const getRenderState = createServerFn({ method: "POST" })
       .eq("id", data.projectId)
       .maybeSingle();
     const result = (job?.result ?? {}) as RenderResult;
+    const segmentPaths = result.segments ?? [];
+    const segmentUrls = await signedUrls(segmentPaths);
     return {
       job: job
         ? {
@@ -300,11 +165,15 @@ export const getRenderState = createServerFn({ method: "POST" })
             error: job.error as string | null,
             step: result.step ?? 0,
             total: (result.steps ?? []).length,
+            resolution: result.resolution ?? null,
+            quality: result.quality ?? null,
           }
         : null,
+      segments: segmentPaths.map((p) => ({ path: p, url: segmentUrls[p] ?? null })),
       url: await signedUrl(project?.video_path ?? null),
     };
   });
+
 
 /**
  * Content Factory: queue a whole batch of videos for rendering at once.
@@ -318,7 +187,7 @@ export const startBatchRender = createServerFn({ method: "POST" })
     z
       .object({
         projectIds: z.array(z.string().uuid()).min(1).max(10),
-        quality: z.enum(["draft", "final"]).default("draft"),
+        quality: QUALITY,
       })
       .parse(data),
   )

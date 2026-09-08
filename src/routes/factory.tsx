@@ -41,8 +41,15 @@ export const Route = createFileRoute("/factory")({
 const IDEA_COUNTS = ["5 ideas", "10 ideas", "25 ideas"] as const;
 const BATCH = ["3 videos", "5 videos", "10 videos"] as const;
 const PLATFORMS = ["TikTok", "YouTube Shorts", "Instagram Reels", "YouTube", "LinkedIn"] as const;
-const STYLES = ["Motivational", "Educational", "Viral Social", "Faceless", "Cinematic", "News"] as const;
-const QUALITY = ["Draft 360p", "Final 720p"] as const;
+const STYLES = [
+  "Motivational",
+  "Educational",
+  "Viral Social",
+  "Faceless",
+  "Cinematic",
+  "News",
+] as const;
+const QUALITY = ["Draft 360p", "HD 720p", "Full 1080p"] as const;
 
 function queueLabel(item: QueueItem) {
   if (item.status === "completed") return "Saved to library";
@@ -146,8 +153,16 @@ function Factory() {
         .filter((id): id is string => !!id);
       if (!ids.length) throw new Error("No videos could be written");
       const started = await startRenders({
-        data: { projectIds: ids, quality: quality.startsWith("Draft") ? "draft" : "final" },
+        data: {
+          projectIds: ids,
+          quality: quality.startsWith("Draft")
+            ? "draft"
+            : quality.startsWith("Full")
+              ? "full"
+              : "hd",
+        },
       });
+
       return { written: ids.length, total: written.results.length, ...started };
     },
     onSuccess: (r) => {
@@ -220,7 +235,12 @@ function Factory() {
             <Button size="lg" disabled={ideasRun.isPending} onClick={() => ideasRun.mutate()}>
               {ideasRun.isPending ? "Thinking…" : "💡 Generate ideas"}
             </Button>
-            <Button variant="outline" size="lg" disabled={trendsRun.isPending} onClick={() => trendsRun.mutate()}>
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={trendsRun.isPending}
+              onClick={() => trendsRun.mutate()}
+            >
               {trendsRun.isPending ? "Looking…" : "📈 Suggest angles"}
             </Button>
           </div>
@@ -253,7 +273,7 @@ function Factory() {
               <Field label="Render quality">
                 <ChipGroup options={QUALITY} value={quality} onChange={setQuality} />
                 <p className="text-xs text-muted-foreground">
-                  Draft is cheaper and faster — switch to final for the versions you publish.
+                  Draft is cheapest for checking ideas. Full 1080p is the version you publish.
                 </p>
               </Field>
               <Button
