@@ -234,7 +234,6 @@ function StudioWorkspace({
 
         <PublishPanel projectId={id} />
 
-
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Scenes</h2>

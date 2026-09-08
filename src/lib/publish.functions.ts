@@ -44,7 +44,10 @@ export const getPublishPack = createServerFn({ method: "POST" })
 
     const clip = data.clipId ? (clips ?? []).find((c) => c.id === data.clipId) : null;
 
-    const meta = project.meta as { titles?: string[]; descriptions?: Record<string, string> } | null;
+    const meta = project.meta as {
+      titles?: string[];
+      descriptions?: Record<string, string>;
+    } | null;
     const title = clip?.title || meta?.titles?.[0] || project.title;
     const description =
       clip?.description || meta?.descriptions?.["tiktok"] || project.hook || project.script || "";

@@ -30,8 +30,7 @@ export function PublishPanel({ projectId }: { projectId: string }) {
 
   const query = useQuery({
     queryKey: ["publish-pack", projectId, clipId],
-    queryFn: () =>
-      pack({ data: { projectId, ...(clipId ? { clipId } : {}) } }),
+    queryFn: () => pack({ data: { projectId, ...(clipId ? { clipId } : {}) } }),
   });
   const data = query.data;
 
@@ -68,8 +67,7 @@ export function PublishPanel({ projectId }: { projectId: string }) {
   });
 
   const posting = useMutation({
-    mutationFn: () =>
-      publish({ data: { projectId, ...(clipId ? { clipId } : {}), caption } }),
+    mutationFn: () => publish({ data: { projectId, ...(clipId ? { clipId } : {}), caption } }),
     onSuccess: (r) => {
       setPostId(r.postId);
       setLiveStatus(r.mode === "direct" ? "Posting on TikTok…" : "Sent to your TikTok drafts");

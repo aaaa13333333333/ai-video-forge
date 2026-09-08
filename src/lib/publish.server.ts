@@ -26,13 +26,7 @@ export function tiktokConfigured() {
   return !!process.env["TIKTOK_CLIENT_KEY"] && !!process.env["TIKTOK_CLIENT_SECRET"];
 }
 
-export function tiktokAuthUrl({
-  redirectUri,
-  state,
-}: {
-  redirectUri: string;
-  state: string;
-}) {
+export function tiktokAuthUrl({ redirectUri, state }: { redirectUri: string; state: string }) {
   const { key } = creds();
   const params = new URLSearchParams({
     client_key: key,
@@ -209,11 +203,9 @@ export async function publishToTikTok({
     total_chunk_count: 1,
   };
 
-  const init = mode === "direct"
-    ? await api<{ publish_id: string; upload_url: string }>(
-        "/post/publish/video/init/",
-        token,
-        {
+  const init =
+    mode === "direct"
+      ? await api<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", token, {
           post_info: {
             title: caption.slice(0, 2200),
             privacy_level: privacy ?? "SELF_ONLY",
@@ -222,13 +214,12 @@ export async function publishToTikTok({
             disable_stitch: false,
           },
           source_info,
-        },
-      )
-    : await api<{ publish_id: string; upload_url: string }>(
-        "/post/publish/inbox/video/init/",
-        token,
-        { source_info },
-      );
+        })
+      : await api<{ publish_id: string; upload_url: string }>(
+          "/post/publish/inbox/video/init/",
+          token,
+          { source_info },
+        );
 
   const upload = await fetch(init.upload_url, {
     method: "PUT",
