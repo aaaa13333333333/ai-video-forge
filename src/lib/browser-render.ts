@@ -498,7 +498,7 @@ export async function joinSegments({
     const draw = () => {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = brand?.secondaryColor ?? "#000";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (vw && vh) {
         const scale = Math.max(canvas.width / vw, canvas.height / vh);
@@ -506,6 +506,7 @@ export async function joinSegments({
         const dh = vh * scale;
         ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
       }
+      drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
       const part = video.duration ? video.currentTime / video.duration : 0;
       onProgress?.(Math.min(1, (i + part) / urls.length));
       raf = requestAnimationFrame(draw);
