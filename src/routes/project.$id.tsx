@@ -773,6 +773,15 @@ function FinalPreview({
 }
 
 /** Real output: an AI-rendered continuous MP4, or an export of your own timeline. */
+/** The signed-in user's Brand Kit, ready for the renderers. */
+function useBrandStyle(): BrandStyle {
+  const load = useServerFn(getBrandKit);
+  const q = useQuery({ queryKey: ["brand-kit"], queryFn: () => load({}) });
+  const kit = (q.data?.kit ?? null) as BrandKitRow;
+  const logoUrl = kit?.logo_path ? (q.data?.urls?.[kit.logo_path] ?? null) : null;
+  return brandFromKit(kit, logoUrl);
+}
+
 function RenderPanel({
   id,
   scenes,
@@ -789,6 +798,7 @@ function RenderPanel({
   onChange: () => void;
 }) {
   const { user } = useAuth();
+  const brand = useBrandStyle();
   const start = useServerFn(startFinalRender);
   const poll = useServerFn(pollFinalRender);
   const state = useServerFn(getRenderState);
