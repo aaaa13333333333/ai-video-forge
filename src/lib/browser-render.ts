@@ -8,6 +8,8 @@
  * timeline with its narration.
  */
 
+import { DEFAULT_BRAND, fontStack, type BrandStyle } from "./brand";
+
 export type CaptionCue = { start: number; end: number; text: string };
 
 export type ExportResolution = "720p" | "1080p";
@@ -21,6 +23,7 @@ export type RenderOptions = {
   captions?: CaptionCue[];
   hook?: string | null;
   captionColor?: string;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 };
 
@@ -70,18 +73,68 @@ function drawBanner(
   y: number,
   size: number,
   color: string,
+  font = DEFAULT_BRAND.captionFont,
+  outline = "rgba(0,0,0,0.85)",
 ) {
-  ctx.font = `800 ${size}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.font = `800 ${size}px ${fontStack(font)}`;
   ctx.textAlign = "center";
   const lines = wrapLines(ctx, text.toUpperCase(), w * 0.86);
   lines.forEach((l, i) => {
     const ly = y + i * size * 1.15;
     ctx.lineWidth = size * 0.18;
-    ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    ctx.strokeStyle = outline;
     ctx.strokeText(l, w / 2, ly);
     ctx.fillStyle = color;
     ctx.fillText(l, w / 2, ly);
   });
+}
+
+/** Loads the Brand Kit logo once so it can be watermarked on every frame. */
+async function loadLogo(url: string | null | undefined) {
+  if (!url) return null;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await new Promise<void>((r) => {
+    img.onload = () => r();
+    img.onerror = () => r();
+  });
+  return img.naturalWidth ? img : null;
+}
+
+/** Draws the Brand Kit logo in the chosen corner at the chosen opacity. */
+function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  logo: HTMLImageElement | null,
+  brand: BrandStyle | undefined,
+  w: number,
+  h: number,
+) {
+  if (!logo || !brand) return;
+  const pos = (brand.watermarkPosition ?? "Bottom right").toLowerCase();
+  const pad = Math.round(w * 0.045);
+  const lw = Math.round(w * 0.18);
+  const lh = Math.round((logo.naturalHeight / logo.naturalWidth) * lw);
+  const x = pos.includes("left") ? pad : pos.includes("center") ? (w - lw) / 2 : w - lw - pad;
+  const y = pos.includes("top") ? pad : h - lh - pad;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, (brand.watermarkOpacity ?? 70) / 100));
+  ctx.drawImage(logo, x, y, lw, lh);
+  ctx.restore();
+}
+
+/** Full-frame brand card used for the Brand Kit intro/outro text. */
+function drawBrandCard(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  brand: BrandStyle,
+  w: number,
+  h: number,
+  scale: number,
+) {
+  ctx.fillStyle = brand.secondaryColor;
+  ctx.fillRect(0, 0, w, h);
+  drawBanner(ctx, text, w, h / 2, 58 * scale, brand.primaryColor, brand.displayFont, "transparent");
 }
 
 /** Renders [start, end] of videoUrl into a recorded video Blob. */
@@ -136,7 +189,9 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
     if (e.data.size) chunks.push(e.data);
   };
 
-  const captionColor = opts.captionColor ?? "#FFE01B";
+  const brand = opts.brand;
+  const captionColor = opts.captionColor ?? brand?.primaryColor ?? "#FFE01B";
+  const logo = await loadLogo(brand?.logoUrl);
   const textScale = canvas.width / 720;
   let raf = 0;
   const draw = () => {
@@ -146,17 +201,34 @@ export async function renderSegment(opts: RenderOptions): Promise<{ blob: Blob; 
     const scale = Math.max(canvas.width / vw, canvas.height / vh);
     const dw = vw * scale;
     const dh = vh * scale;
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = brand?.secondaryColor ?? "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
 
     if (opts.hook && t - opts.start < 2.5) {
-      drawBanner(ctx, opts.hook, canvas.width, canvas.height * 0.18, 54 * textScale, captionColor);
+      drawBanner(
+        ctx,
+        opts.hook,
+        canvas.width,
+        canvas.height * 0.18,
+        54 * textScale,
+        captionColor,
+        brand?.displayFont,
+      );
     }
     const cue = opts.captions?.find((c) => t >= c.start && t <= c.end);
     if (cue) {
-      drawBanner(ctx, cue.text, canvas.width, canvas.height * 0.78, 48 * textScale, "#FFFFFF");
+      drawBanner(
+        ctx,
+        cue.text,
+        canvas.width,
+        canvas.height * 0.78,
+        48 * textScale,
+        "#FFFFFF",
+        brand?.captionFont,
+      );
     }
+    drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
 
     opts.onProgress?.(Math.min(1, (t - opts.start) / duration));
     raf = requestAnimationFrame(draw);
@@ -202,13 +274,15 @@ export async function renderTimeline({
   scenes,
   vertical = true,
   resolution = "1080p",
-  captionColor = "#FFE01B",
+  captionColor,
+  brand,
   onProgress,
 }: {
   scenes: TimelineScene[];
   vertical?: boolean;
   resolution?: ExportResolution;
   captionColor?: string;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
@@ -221,6 +295,8 @@ export async function renderTimeline({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
   const textScale = canvas.width / 720;
+  const captionInk = captionColor ?? brand?.primaryColor ?? "#FFE01B";
+  const logo = await loadLogo(brand?.logoUrl);
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
@@ -237,6 +313,23 @@ export async function renderTimeline({
   };
 
   recorder.start(500);
+
+  /** Holds a full-frame brand card (intro/outro) on screen for a moment. */
+  const holdCard = (text: string, seconds: number) =>
+    new Promise<void>((resolve) => {
+      const from = performance.now();
+      const tick = () => {
+        drawBrandCard(ctx, text, brand ?? DEFAULT_BRAND, canvas.width, canvas.height, textScale);
+        if ((performance.now() - from) / 1000 >= seconds) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+
+  if (brand?.introText) await holdCard(brand.introText, 1.6);
 
   const total = scenes.reduce((s, x) => s + x.seconds, 0) || 1;
   let elapsed = 0;
@@ -284,7 +377,7 @@ export async function renderTimeline({
     await new Promise<void>((resolve) => {
       const tick = () => {
         const local = (performance.now() - started) / 1000;
-        ctx.fillStyle = "#000";
+        ctx.fillStyle = brand?.secondaryColor ?? "#000";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         const src: HTMLVideoElement | HTMLImageElement | null = media ?? image;
         if (src) {
@@ -305,9 +398,11 @@ export async function renderTimeline({
             canvas.width,
             canvas.height * 0.8,
             42 * textScale,
-            captionColor,
+            captionInk,
+            brand?.captionFont,
           );
         }
+        drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
 
         onProgress?.(Math.min(1, (elapsed + local) / total));
         if (local >= scene.seconds) {
@@ -323,6 +418,10 @@ export async function renderTimeline({
     media?.pause();
     voice?.pause();
   }
+
+  if (brand?.outroText) await holdCard(brand.outroText, 1.8);
+
+
 
   const blob = await new Promise<Blob>((resolve) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
@@ -342,11 +441,13 @@ export async function joinSegments({
   urls,
   vertical = true,
   resolution = "1080p",
+  brand,
   onProgress,
 }: {
   urls: string[];
   vertical?: boolean;
   resolution?: ExportResolution;
+  brand?: BrandStyle;
   onProgress?: (fraction: number) => void;
 }): Promise<{ blob: Blob; ext: string }> {
   const mimeType = pickMimeType();
@@ -359,6 +460,7 @@ export async function joinSegments({
   canvas.height = size.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not prepare the canvas.");
+  const logo = await loadLogo(brand?.logoUrl);
 
   const audioCtx = new AudioContext();
   const dest = audioCtx.createMediaStreamDestination();
@@ -396,7 +498,7 @@ export async function joinSegments({
     const draw = () => {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = brand?.secondaryColor ?? "#000";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (vw && vh) {
         const scale = Math.max(canvas.width / vw, canvas.height / vh);
@@ -404,6 +506,7 @@ export async function joinSegments({
         const dh = vh * scale;
         ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
       }
+      drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
       const part = video.duration ? video.currentTime / video.duration : 0;
       onProgress?.(Math.min(1, (i + part) / urls.length));
       raf = requestAnimationFrame(draw);

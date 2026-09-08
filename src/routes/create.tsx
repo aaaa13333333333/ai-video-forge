@@ -1,12 +1,14 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, ChipGroup, Field } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { generateScript } from "@/lib/studio.functions";
+import { getBrandKit } from "@/lib/brand.functions";
+import { brandFromKit, brandedDefaults, fontStack, type BrandKitRow } from "@/lib/brand";
 import { templateBySlug } from "@/lib/templates";
 
 export const Route = createFileRoute("/create")({
@@ -131,21 +133,38 @@ const STEPS = ["Idea", "Platform", "Format", "Voice & Style", "Generate"] as con
 function Create() {
   const navigate = useNavigate();
   const generate = useServerFn(generateScript);
+  const loadBrand = useServerFn(getBrandKit);
   const { template } = Route.useSearch();
   const preset = templateBySlug(template);
+  const base = brandedDefaults(preset, null);
   const [step, setStep] = useState(0);
-  const [prompt, setPrompt] = useState(preset?.prompt ?? "");
-  const [mode, setMode] = useState(preset?.mode ?? "Idea to Video");
-  const [platform, setPlatform] = useState(preset?.platform ?? "TikTok");
-  const [format, setFormat] = useState(preset?.format ?? "9:16 Vertical");
-  const [length, setLength] = useState(preset?.length ?? "45s");
-  const [style, setStyle] = useState(preset?.style ?? "Motivational");
-  const [voice, setVoice] = useState(preset?.voice ?? "Male");
-  const [tone, setTone] = useState(preset?.tone ?? "Storytelling");
+  const [prompt, setPrompt] = useState(base.prompt);
+  const [mode, setMode] = useState(base.mode);
+  const [platform, setPlatform] = useState(base.platform);
+  const [format, setFormat] = useState(base.format);
+  const [length, setLength] = useState(base.length);
+  const [style, setStyle] = useState(base.style);
+  const [voice, setVoice] = useState(base.voice);
+  const [tone, setTone] = useState(base.tone);
   const [lang, setLang] = useState("English");
-  const [caption, setCaption] = useState(preset?.captionStyle ?? "Mr Clipper Bold");
-  const [music, setMusic] = useState(preset?.music ?? "AI decides");
+  const [caption, setCaption] = useState(base.captionStyle);
+  const [music, setMusic] = useState(base.music);
   const [autoSound, setAutoSound] = useState(true);
+  const [useBrand, setUseBrand] = useState(true);
+
+  const brandQuery = useQuery({ queryKey: ["brand-kit"], queryFn: () => loadBrand({}) });
+  const kit = (brandQuery.data?.kit ?? null) as BrandKitRow;
+  const logoUrl = kit?.logo_path ? (brandQuery.data?.urls?.[kit.logo_path] ?? null) : null;
+  const brand = brandFromKit(kit, logoUrl);
+
+  /** Template presets first, Brand Kit fills the rest — reapplied when toggled. */
+  useEffect(() => {
+    const d = brandedDefaults(preset, useBrand ? kit : null);
+    setPlatform(d.platform);
+    setStyle(d.style);
+    setVoice(d.voice);
+    setCaption(d.captionStyle);
+  }, [kit, useBrand, preset]);
 
   const running = useMutation({
     mutationFn: () =>
@@ -162,6 +181,8 @@ function Create() {
           language: lang,
           captionStyle: caption,
           music,
+          template: template ?? undefined,
+          useBrand,
         },
       }),
     onSuccess: (r) => {
@@ -183,6 +204,54 @@ function Create() {
   return (
     <AppShell>
       <PageHead eyebrow="AI Video Maker" title="What do you want to create?" />
+
+      {preset && (
+        <Card className="mb-6 flex flex-wrap items-center gap-4">
+          <div className="text-3xl">{preset.emoji}</div>
+          <div className="min-w-40 flex-1">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Template</p>
+            <h2 className="text-lg" style={{ fontFamily: fontStack(brand.displayFont) }}>
+              {preset.name}
+            </h2>
+            <p className="text-sm text-muted-foreground">{preset.description}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt={`${brand.brandName ?? "Brand"} logo`}
+                className="h-10 w-10 rounded-lg object-contain"
+              />
+            )}
+            <div className="flex gap-1">
+              <span
+                className="h-6 w-6 rounded-full border border-border"
+                style={{ background: brand.primaryColor }}
+                title={brand.primaryColor}
+              />
+              <span
+                className="h-6 w-6 rounded-full border border-border"
+                style={{ background: brand.secondaryColor }}
+                title={brand.secondaryColor}
+              />
+            </div>
+            <button
+              onClick={() => setUseBrand((b) => !b)}
+              className={`chip-base ${useBrand ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}
+            >
+              {useBrand ? "Brand Kit on" : "Brand Kit off"}
+            </button>
+          </div>
+          <p className="w-full text-xs text-muted-foreground">
+            {useBrand
+              ? `Your colours, ${brand.displayFont} titles, ${brand.captionFont} captions${logoUrl ? " and logo watermark" : ""} are applied to this template. `
+              : "Running this template without your brand styling. "}
+            <Link to="/brand-kit" className="text-primary underline">
+              Edit Brand Kit
+            </Link>
+          </p>
+        </Card>
+      )}
 
       <ol className="mb-8 flex flex-wrap gap-2">
         {STEPS.map((s, i) => (
@@ -337,8 +406,8 @@ function Create() {
             ))}
           </dl>
           <p className="text-sm text-muted-foreground">
-            Mr Clipper writes the hook, script, scenes, titles, descriptions and hashtags first — you
-            approve the concept before any expensive visuals are generated.
+            Mr Clipper writes the hook, script, scenes, titles, descriptions and hashtags first —
+            you approve the concept before any expensive visuals are generated.
           </p>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={() => setStep(3)}>

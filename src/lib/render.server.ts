@@ -55,16 +55,31 @@ export function scenePrompt(
   scene: { visual?: string | null; camera?: string | null; narration?: string | null },
   style: string,
   first: boolean,
+  brandNote?: string,
 ) {
   const base = [
     scene.visual ?? "A cinematic establishing shot",
     `Camera: ${scene.camera ?? "slow push in"}.`,
     `Style: ${style}. Single continuous shot, no scene cuts.`,
+    brandNote ?? "",
     "No dialogue and no on-screen text. Ambient sound and light score only.",
     "Consider micro-detail, expression and timing.",
-  ];
+  ].filter(Boolean);
   if (!first) base.unshift("The scene continues, cutting to the next beat:");
   return base.join(" ");
+}
+
+/** Colour-grade instruction built from the project's saved Brand Kit snapshot. */
+export function brandNoteFor(meta: unknown) {
+  const brand = (meta as Record<string, unknown> | null)?.["brand"] as Record<
+    string,
+    unknown
+  > | null;
+  if (!brand) return undefined;
+  const primary = (brand["primary_color"] as string | null) ?? null;
+  const secondary = (brand["secondary_color"] as string | null) ?? null;
+  if (!primary && !secondary) return undefined;
+  return `Colour grade and props should harmonise with the brand palette ${primary ?? ""} ${secondary ?? ""}.`.trim();
 }
 
 /** Builds the per-scene prompt/duration plan for a create project. */
@@ -94,13 +109,14 @@ export async function buildRenderPlan({
   if (!list.length) throw new Error("Generate the scenes first, then render.");
 
   const style = project.style ?? "cinematic";
+  const brandNote = brandNoteFor(project.meta);
   return {
     title: project.title as string | null,
     aspectRatio: ((project.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16") as
       | "16:9"
       | "9:16",
     resolution: resolutionFor(quality),
-    steps: list.map((s, i) => scenePrompt(s, style, i === 0)),
+    steps: list.map((s, i) => scenePrompt(s, style, i === 0, brandNote)),
     seconds: list.map((s) => {
       const raw = Math.round(Number(s.end_s) - Number(s.start_s));
       return Math.max(4, Math.min(8, Number.isFinite(raw) && raw > 0 ? raw : 6));
