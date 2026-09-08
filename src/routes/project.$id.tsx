@@ -33,6 +33,7 @@ import {
 } from "@/lib/browser-render";
 import { getBrandKit } from "@/lib/brand.functions";
 import { brandFromKit, type BrandKitRow, type BrandStyle } from "@/lib/brand";
+import { downloadUrl } from "@/lib/download";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
