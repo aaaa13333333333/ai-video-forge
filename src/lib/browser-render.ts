@@ -73,18 +73,68 @@ function drawBanner(
   y: number,
   size: number,
   color: string,
+  font = DEFAULT_BRAND.captionFont,
+  outline = "rgba(0,0,0,0.85)",
 ) {
-  ctx.font = `800 ${size}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.font = `800 ${size}px ${fontStack(font)}`;
   ctx.textAlign = "center";
   const lines = wrapLines(ctx, text.toUpperCase(), w * 0.86);
   lines.forEach((l, i) => {
     const ly = y + i * size * 1.15;
     ctx.lineWidth = size * 0.18;
-    ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    ctx.strokeStyle = outline;
     ctx.strokeText(l, w / 2, ly);
     ctx.fillStyle = color;
     ctx.fillText(l, w / 2, ly);
   });
+}
+
+/** Loads the Brand Kit logo once so it can be watermarked on every frame. */
+async function loadLogo(url: string | null | undefined) {
+  if (!url) return null;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await new Promise<void>((r) => {
+    img.onload = () => r();
+    img.onerror = () => r();
+  });
+  return img.naturalWidth ? img : null;
+}
+
+/** Draws the Brand Kit logo in the chosen corner at the chosen opacity. */
+function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  logo: HTMLImageElement | null,
+  brand: BrandStyle | undefined,
+  w: number,
+  h: number,
+) {
+  if (!logo || !brand) return;
+  const pos = (brand.watermarkPosition ?? "Bottom right").toLowerCase();
+  const pad = Math.round(w * 0.045);
+  const lw = Math.round(w * 0.18);
+  const lh = Math.round((logo.naturalHeight / logo.naturalWidth) * lw);
+  const x = pos.includes("left") ? pad : pos.includes("center") ? (w - lw) / 2 : w - lw - pad;
+  const y = pos.includes("top") ? pad : h - lh - pad;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, (brand.watermarkOpacity ?? 70) / 100));
+  ctx.drawImage(logo, x, y, lw, lh);
+  ctx.restore();
+}
+
+/** Full-frame brand card used for the Brand Kit intro/outro text. */
+function drawBrandCard(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  brand: BrandStyle,
+  w: number,
+  h: number,
+  scale: number,
+) {
+  ctx.fillStyle = brand.secondaryColor;
+  ctx.fillRect(0, 0, w, h);
+  drawBanner(ctx, text, w, h / 2, 58 * scale, brand.primaryColor, brand.displayFont, "transparent");
 }
 
 /** Renders [start, end] of videoUrl into a recorded video Blob. */
