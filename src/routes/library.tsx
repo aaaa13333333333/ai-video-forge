@@ -7,6 +7,8 @@ import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, ChipGroup } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { listAssets, deleteAsset, registerAsset } from "@/lib/library.functions";
+import { getVideoRates } from "@/lib/pricing.functions";
+import { costFromMeta, estimateCost, formatCredits, FALLBACK_RATES } from "@/lib/cost";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/library")({
