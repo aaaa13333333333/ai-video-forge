@@ -910,6 +910,7 @@ function RenderPanel({
         scenes: list,
         vertical,
         resolution: quality === "draft" ? "720p" : "1080p",
+        brand,
         onProgress: (f) => setProgress(Math.round(f * 100)),
       });
 
