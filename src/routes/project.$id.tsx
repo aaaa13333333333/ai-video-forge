@@ -7,6 +7,10 @@ import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, StatusPill } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { PublishPanel } from "@/components/PublishPanel";
+import { ClipLeaderboard, ViralScore } from "@/components/ViralScore";
+import type { FactorScores } from "@/lib/clip-settings";
+import { listRejectedCandidates } from "@/lib/clipping.functions";
+
 import {
   getProject,
   regenerateScript,
