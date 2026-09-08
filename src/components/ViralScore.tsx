@@ -42,7 +42,7 @@ export function ViralScore({
           onClick={() => setOpen(false)}
         >
           <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <ScoreBreakdown score={value} scores={scores ?? {}} weights={weights} />
+            <ScoreBreakdown score={value} scores={scores ?? {}} weights={weights ?? DEFAULT_WEIGHTS} />
           </div>
         </div>
       )}
