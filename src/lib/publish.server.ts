@@ -153,9 +153,10 @@ async function api<T>(path: string, token: string, body: unknown) {
     body: JSON.stringify(body),
   });
   const text = await res.text();
-  let json: { data?: T; error?: { code?: string; message?: string } } | null = null;
+  type Envelope = { data?: T; error?: { code?: string; message?: string } };
+  let json: Envelope | null = null;
   try {
-    json = JSON.parse(text) as typeof json;
+    json = JSON.parse(text) as Envelope;
   } catch {
     /* non-JSON body is surfaced verbatim below */
   }
