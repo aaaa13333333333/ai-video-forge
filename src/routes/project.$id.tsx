@@ -1,7 +1,7 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, StatusPill } from "@/components/ui-kit";
@@ -18,6 +18,8 @@ import {
   pollSceneVideo,
 } from "@/lib/studio.functions";
 import { analyzeSource, generateClipThumbnail } from "@/lib/clipper.functions";
+import { signMedia } from "@/lib/media.functions";
+import { useMediaUrls, warmVideo } from "@/lib/media-cache";
 import {
   startFinalRender,
   pollFinalRender,
@@ -74,6 +76,24 @@ function Project() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["project", id] });
 
+  // Long-lived playback links kept in the browser: a video already watched
+  // starts again instantly instead of being fetched from scratch.
+  const sign = useServerFn(signMedia);
+  const mediaPaths = useMemo(
+    () =>
+      [
+        data?.project.video_path,
+        ...(data?.scenes ?? []).flatMap((s) => [s.video_path, s.image_path, s.audio_path]),
+        ...(data?.clips ?? []).flatMap((c) => [c.video_path, c.thumbnail_path]),
+      ].filter((p): p is string => !!p),
+    [data],
+  );
+  const { urls: cachedUrls } = useMediaUrls(mediaPaths, sign);
+
+  useEffect(() => {
+    if (data?.project.video_path) warmVideo(cachedUrls[data.project.video_path]);
+  }, [cachedUrls, data?.project.video_path]);
+
   if (isLoading) {
     return (
       <AppShell>
@@ -90,6 +110,7 @@ function Project() {
   }
 
   const meta = (data.project.meta ?? {}) as Record<string, never>;
+  const view = { ...data, urls: { ...data.urls, ...cachedUrls } };
 
   return (
     <AppShell>
@@ -102,9 +123,9 @@ function Project() {
       />
 
       {data.project.kind === "clip" ? (
-        <ClipperWorkspace id={id} data={data} onChange={invalidate} />
+        <ClipperWorkspace id={id} data={view} onChange={invalidate} />
       ) : (
-        <StudioWorkspace id={id} data={data} onChange={invalidate} meta={meta} />
+        <StudioWorkspace id={id} data={view} onChange={invalidate} meta={meta} />
       )}
     </AppShell>
   );

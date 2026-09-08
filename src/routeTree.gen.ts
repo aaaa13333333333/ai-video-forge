@@ -21,6 +21,7 @@ import { Route as FactoryRouteImport } from './routes/factory'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as ProjectIdRouteImport } from './routes/project.$id'
 import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
@@ -85,6 +86,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioRoute = StudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TemplatesRoute = TemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
+  '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
   '/project/$id': typeof ProjectIdRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
+  '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
   '/project/$id': typeof ProjectIdRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
+  '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
   '/project/$id': typeof ProjectIdRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/projects'
     | '/settings'
+    | '/studio'
     | '/templates'
     | '/project/$id'
     | '/api/public/tiktok/callback'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/projects'
     | '/settings'
+    | '/studio'
     | '/templates'
     | '/project/$id'
     | '/api/public/tiktok/callback'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/projects'
     | '/settings'
+    | '/studio'
     | '/templates'
     | '/project/$id'
     | '/api/public/tiktok/callback'
@@ -220,6 +232,7 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   ProjectsRoute: typeof ProjectsRoute
   SettingsRoute: typeof SettingsRoute
+  StudioRoute: typeof StudioRoute
   TemplatesRoute: typeof TemplatesRoute
   ProjectIdRoute: typeof ProjectIdRoute
   ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/templates': {
       id: '/templates'
       path: '/templates'
@@ -348,6 +368,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   ProjectsRoute: ProjectsRoute,
   SettingsRoute: SettingsRoute,
+  StudioRoute: StudioRoute,
   TemplatesRoute: TemplatesRoute,
   ProjectIdRoute: ProjectIdRoute,
   ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
