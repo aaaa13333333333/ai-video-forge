@@ -379,9 +379,12 @@ export async function advanceRenderJob({
         path,
         meta: {
           provider: job.provider,
+          model: "google/gemini-omni-1.1-flash",
           scenes: total,
           quality: result.quality ?? null,
           resolution,
+          // Seconds of finished video, so the library can show what it cost.
+          seconds: (result.seconds ?? []).reduce((sum, s) => sum + (s || 0), 0) || null,
           part: i + 1,
           parts: finalSegments.length,
         },
