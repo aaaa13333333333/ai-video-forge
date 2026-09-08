@@ -109,13 +109,14 @@ export async function buildRenderPlan({
   if (!list.length) throw new Error("Generate the scenes first, then render.");
 
   const style = project.style ?? "cinematic";
+  const brandNote = brandNoteFor(project.meta);
   return {
     title: project.title as string | null,
     aspectRatio: ((project.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16") as
       | "16:9"
       | "9:16",
     resolution: resolutionFor(quality),
-    steps: list.map((s, i) => scenePrompt(s, style, i === 0)),
+    steps: list.map((s, i) => scenePrompt(s, style, i === 0, brandNote)),
     seconds: list.map((s) => {
       const raw = Math.round(Number(s.end_s) - Number(s.start_s));
       return Math.max(4, Math.min(8, Number.isFinite(raw) && raw > 0 ? raw : 6));
