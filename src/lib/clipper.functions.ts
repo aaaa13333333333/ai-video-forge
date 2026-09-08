@@ -380,7 +380,7 @@ export const analyzeSource = createServerFn({ method: "POST" })
             speakers: result.speakers ?? [],
             transcript: (result.transcript ?? []).slice(0, 400),
             provider: provider.model,
-            settings_used: settings as unknown as Record<string, unknown>,
+            settings_used: settings as never,
             candidates_found: candidates.length,
             clips_selected: selected.length,
             unique_coverage: coverage,
