@@ -80,7 +80,7 @@ function Clipper() {
         const { data: auth } = await supabase.auth.getUser();
         const userId = auth.user?.id;
         if (!userId) throw new Error("Please sign in again");
-        const path = `${userId}/sources/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
+        const path = `${userId}/sources/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
         const { error } = await supabase.storage.from("media").upload(path, file);
         if (error) throw error;
         sourcePath = path;

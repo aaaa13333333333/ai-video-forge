@@ -1505,7 +1505,8 @@ function RejectedExplorer({ projectId }: { projectId: string }) {
                     <span className="font-semibold">{c.title || c.hook || "Untitled moment"}</span>
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {Number(c.start_s).toFixed(0)}s – {Number(c.end_s).toFixed(0)}s · {c.reject_reason}
+                    {Number(c.start_s).toFixed(0)}s – {Number(c.end_s).toFixed(0)}s ·{" "}
+                    {c.reject_reason}
                   </div>
                 </li>
               ))}
