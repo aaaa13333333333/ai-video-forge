@@ -113,8 +113,7 @@ export async function buildRenderPlan({
   return {
     title: project.title as string | null,
     aspectRatio: ((project.format ?? "9:16").startsWith("16:9") ? "16:9" : "9:16") as
-      | "16:9"
-      | "9:16",
+      "16:9" | "9:16",
     resolution: resolutionFor(quality),
     steps: list.map((s, i) => scenePrompt(s, style, i === 0, brandNote)),
     seconds: list.map((s) => {
@@ -278,7 +277,10 @@ export async function activateQueuedJob({
     const transient = /429|rate limit|already generating|5\d\d/i.test(message);
     if (transient && attempts < 20) {
       // Stay queued and try again on the next tick; never hammer the provider.
-      await supabase.from("jobs").update({ result: { ...result, attempts } }).eq("id", job.id);
+      await supabase
+        .from("jobs")
+        .update({ result: { ...result, attempts } })
+        .eq("id", job.id);
       return { status: "queued", progress: 0, step: 0, total: steps.length || 1 };
     }
     await supabase.from("jobs").update({ status: "failed", error: message }).eq("id", job.id);
@@ -303,9 +305,8 @@ export async function advanceRenderJob({
     result: unknown;
   };
 }): Promise<AdvanceOutcome> {
-  const { getVideoJob, downloadVideo, startVideoExtension, startVideoJob } = await import(
-    "./ai-providers.server"
-  );
+  const { getVideoJob, downloadVideo, startVideoExtension, startVideoJob } =
+    await import("./ai-providers.server");
   const { uploadMedia, signedUrl, signedUrls } = await import("./storage.server");
 
   const result = (job.result ?? {}) as RenderResult;
@@ -379,9 +380,12 @@ export async function advanceRenderJob({
         path,
         meta: {
           provider: job.provider,
+          model: "google/gemini-omni-1.1-flash",
           scenes: total,
           quality: result.quality ?? null,
           resolution,
+          // Seconds of finished video, so the library can show what it cost.
+          seconds: (result.seconds ?? []).reduce((sum, s) => sum + (s || 0), 0) || null,
           part: i + 1,
           parts: finalSegments.length,
         },
