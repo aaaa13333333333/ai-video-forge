@@ -1,12 +1,14 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, ChipGroup, Field } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { generateScript } from "@/lib/studio.functions";
+import { getBrandKit } from "@/lib/brand.functions";
+import { brandFromKit, brandedDefaults, fontStack, type BrandKitRow } from "@/lib/brand";
 import { templateBySlug } from "@/lib/templates";
 
 export const Route = createFileRoute("/create")({
