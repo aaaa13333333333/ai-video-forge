@@ -608,7 +608,7 @@ function ClipperWorkspace({
                 </p>
               )}
             </Card>
-            {null}
+            
           </>
         )}
         {data.clips.length > 0 &&
