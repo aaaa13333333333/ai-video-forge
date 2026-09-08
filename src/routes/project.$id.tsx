@@ -554,7 +554,11 @@ function AttachSource({
   const fetchLink = async () => {
     setBusy("Fetching the video from your link…");
     try {
-      await importUrl({ data: { id: projectId } });
+      const res = await importUrl({ data: { id: projectId } });
+      if (res.message) {
+        toast.error(res.message);
+        return;
+      }
       toast.success("Video fetched — you can now cut and download the Shorts");
       onChange();
     } catch (e) {
@@ -575,7 +579,8 @@ function AttachSource({
         <Button onClick={() => fileRef.current?.click()} disabled={!!busy}>
           {busy ?? "Upload the video file"}
         </Button>
-        {sourceUrl ? (
+        {sourceUrl &&
+        !/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(sourceUrl) ? (
           <Button variant="outline" onClick={() => void fetchLink()} disabled={!!busy}>
             Fetch from my link
           </Button>

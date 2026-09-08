@@ -61,8 +61,18 @@ const SYSTEM = [
 
 /** Word overlap between two transcript excerpts, used by the no-repetition engine. */
 function similarity(a: string, b: string) {
-  const setA = new Set(a.toLowerCase().split(/\W+/).filter((w) => w.length > 3));
-  const setB = new Set(b.toLowerCase().split(/\W+/).filter((w) => w.length > 3));
+  const setA = new Set(
+    a
+      .toLowerCase()
+      .split(/\W+/)
+      .filter((w) => w.length > 3),
+  );
+  const setB = new Set(
+    b
+      .toLowerCase()
+      .split(/\W+/)
+      .filter((w) => w.length > 3),
+  );
   if (!setA.size || !setB.size) return 0;
   let shared = 0;
   setA.forEach((w) => {
@@ -93,7 +103,7 @@ export function selectClips(candidates: Candidate[], settings: ClipSettings) {
     };
   });
 
-  const rejected: (typeof scored[number] & { reject_reason: string })[] = [];
+  const rejected: ((typeof scored)[number] & { reject_reason: string })[] = [];
   const keep: typeof scored = [];
 
   const flexible = settings.lengthStrategy !== "Fixed";
@@ -104,8 +114,10 @@ export function selectClips(candidates: Candidate[], settings: ClipSettings) {
     let reason = "";
     if (c.duration < minD) reason = `Too short for your ${settings.minDuration}s minimum`;
     else if (c.duration > maxD) reason = `Longer than your ${settings.maxDuration}s maximum`;
-    else if (c.quality < settings.minQuality) reason = `Craft quality ${c.quality} is below your ${settings.minQuality} threshold`;
-    else if (c.viral < settings.minViral) reason = `Viral score ${c.viral} is below your ${settings.minViral} threshold`;
+    else if (c.quality < settings.minQuality)
+      reason = `Craft quality ${c.quality} is below your ${settings.minQuality} threshold`;
+    else if (c.viral < settings.minViral)
+      reason = `Viral score ${c.viral} is below your ${settings.minViral} threshold`;
     else if (
       settings.speakerFocus.startsWith("Focus") &&
       c.speaker &&
@@ -127,7 +139,10 @@ export function selectClips(candidates: Candidate[], settings: ClipSettings) {
 
   const target =
     settings.clipCount === "ai"
-      ? Math.min(keep.length, settings.discovery === "Maximum" ? 20 : settings.discovery === "Aggressive" ? 12 : 8)
+      ? Math.min(
+          keep.length,
+          settings.discovery === "Maximum" ? 20 : settings.discovery === "Aggressive" ? 12 : 8,
+        )
       : Number(settings.clipCount);
   const selected = keep.slice(0, Math.max(1, target));
   for (const extra of keep.slice(selected.length)) {
@@ -143,7 +158,6 @@ export function selectClips(candidates: Candidate[], settings: ClipSettings) {
     : 100;
   return { selected, rejected, coverage };
 }
-
 
 export const createClipperProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -218,17 +232,24 @@ export const importSourceUrl = createServerFn({ method: "POST" })
     if (!target) throw new Error("Add a video link first.");
     if (!/^https:\/\//i.test(target)) throw new Error("Only https links can be fetched.");
     if (/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(target)) {
-      throw new Error(
-        "Those pages can't be downloaded on your behalf. Save the video first, then upload the file.",
-      );
+      // Not an error condition: return a message so the page stays usable.
+      return {
+        path: null,
+        message:
+          "Those pages can't be downloaded on your behalf. Save the video first, then upload the file.",
+      };
     }
 
     const res = await fetch(target);
     if (!res.ok) throw new Error(`Could not fetch that link (${res.status}).`);
     const contentType = res.headers.get("content-type") ?? "";
     if (!/^video\//i.test(contentType)) {
-      throw new Error("That link is a web page, not a video file. Upload the video file instead.");
+      return {
+        path: null,
+        message: "That link is a web page, not a video file. Upload the video file instead.",
+      };
     }
+
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (!bytes.byteLength) throw new Error("That link returned an empty file.");
     if (bytes.byteLength > 200 * 1024 * 1024) {
@@ -247,7 +268,7 @@ export const importSourceUrl = createServerFn({ method: "POST" })
       contentType,
     });
     await context.supabase.from("projects").update({ source_path: path }).eq("id", data.id);
-    return { path };
+    return { path, message: null as string | null };
   });
 
 export const analyzeSource = createServerFn({ method: "POST" })
@@ -279,11 +300,9 @@ export const analyzeSource = createServerFn({ method: "POST" })
       .select("project_id, is_default, settings")
       .or(`project_id.eq.${project.id},is_default.eq.true`);
     const saved = (rows ?? []).find((r) => r.is_default && !r.project_id)?.settings as
-      | Partial<ClipSettings>
-      | undefined;
+      Partial<ClipSettings> | undefined;
     const perProject = (rows ?? []).find((r) => r.project_id === project.id)?.settings as
-      | Partial<ClipSettings>
-      | undefined;
+      Partial<ClipSettings> | undefined;
     const settings = mergeSettings(
       saved,
       perProject,
@@ -315,10 +334,9 @@ export const analyzeSource = createServerFn({ method: "POST" })
         ],
       });
 
-      const candidates = (result.candidates?.length ? result.candidates : (result.clips ?? [])).slice(
-        0,
-        24,
-      );
+      const candidates = (
+        result.candidates?.length ? result.candidates : (result.clips ?? [])
+      ).slice(0, 24);
       const { selected, rejected, coverage } = selectClips(candidates, settings);
 
       await context.supabase.from("clips").delete().eq("project_id", project.id);
@@ -424,7 +442,6 @@ export const analyzeSource = createServerFn({ method: "POST" })
       throw new Error(message);
     }
   });
-
 
 export const generateClipThumbnail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
