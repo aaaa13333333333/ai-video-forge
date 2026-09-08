@@ -1079,6 +1079,7 @@ function ClipExportButton({
         start: startS,
         end: endS,
         vertical: true,
+        brand,
         hook: clip.hook,
         captions: lines.map((c, i) => ({
           start: startS + i * per,
