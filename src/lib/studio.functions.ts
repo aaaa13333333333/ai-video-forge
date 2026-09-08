@@ -253,7 +253,10 @@ export const regenerateScript = createServerFn({ method: "POST" })
     });
 
     const { data: result } = await generateJson<ScriptResult>({
-      system: scriptSystemPrompt(brief),
+      system: scriptSystemPrompt(
+        brief,
+        (((project.meta as Record<string, unknown>)?.["brand"] as BrandRow | null) ?? null),
+      ),
       content: `${brief.prompt}\n\nPrevious script:\n${project.script ?? ""}\n\nRevision request: ${
         data.instruction ?? "Write a stronger version with a sharper hook and tighter pacing."
       }`,
