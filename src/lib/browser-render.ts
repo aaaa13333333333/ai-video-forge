@@ -377,7 +377,7 @@ export async function renderTimeline({
     await new Promise<void>((resolve) => {
       const tick = () => {
         const local = (performance.now() - started) / 1000;
-        ctx.fillStyle = "#000";
+        ctx.fillStyle = brand?.secondaryColor ?? "#000";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         const src: HTMLVideoElement | HTMLImageElement | null = media ?? image;
         if (src) {
@@ -398,9 +398,11 @@ export async function renderTimeline({
             canvas.width,
             canvas.height * 0.8,
             42 * textScale,
-            captionColor,
+            captionInk,
+            brand?.captionFont,
           );
         }
+        drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
 
         onProgress?.(Math.min(1, (elapsed + local) / total));
         if (local >= scene.seconds) {
