@@ -20,7 +20,10 @@ export default defineTool({
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduledFor))
-      return { content: [{ type: "text", text: "scheduledFor must look like 2026-09-30" }], isError: true };
+      return {
+        content: [{ type: "text", text: "scheduledFor must look like 2026-09-30" }],
+        isError: true,
+      };
     const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase
       .from("scheduled_posts")

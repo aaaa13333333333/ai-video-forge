@@ -32,7 +32,8 @@ export default defineTool({
         .eq("project_id", projectId)
         .order("idx", { ascending: true }),
     ]);
-    if (project.error) return { content: [{ type: "text", text: project.error.message }], isError: true };
+    if (project.error)
+      return { content: [{ type: "text", text: project.error.message }], isError: true };
     if (!project.data)
       return { content: [{ type: "text", text: "No project with that id" }], isError: true };
     const result = {
