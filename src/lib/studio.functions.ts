@@ -20,6 +20,8 @@ const BriefSchema = z.object({
   language: z.string().default("English"),
   captionStyle: z.string().default("Mr Clipper Bold"),
   music: z.string().default("AI decides"),
+  template: z.string().max(60).optional(),
+  useBrand: z.boolean().default(true),
 });
 
 type Brief = z.infer<typeof BriefSchema>;
