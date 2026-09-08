@@ -31,6 +31,8 @@ import {
   uploadRendered,
   pickMimeType,
 } from "@/lib/browser-render";
+import { getBrandKit } from "@/lib/brand.functions";
+import { brandFromKit, type BrandKitRow, type BrandStyle } from "@/lib/brand";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
