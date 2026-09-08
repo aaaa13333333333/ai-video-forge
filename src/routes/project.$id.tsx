@@ -568,7 +568,6 @@ function AttachSource({
     }
   };
 
-
   return (
     <Card className="space-y-3 border-primary/40">
       <h2 className="text-lg">Add the video file to download Shorts</h2>
@@ -580,12 +579,12 @@ function AttachSource({
         <Button onClick={() => fileRef.current?.click()} disabled={!!busy}>
           {busy ?? "Upload the video file"}
         </Button>
-        {sourceUrl && !/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(sourceUrl) ? (
+        {sourceUrl &&
+        !/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(sourceUrl) ? (
           <Button variant="outline" onClick={() => void fetchLink()} disabled={!!busy}>
             Fetch from my link
           </Button>
         ) : null}
-
       </div>
       <input
         ref={fileRef}
