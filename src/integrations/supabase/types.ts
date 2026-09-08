@@ -127,6 +127,100 @@ export type Database = {
         }
         Relationships: []
       }
+      clip_candidates: {
+        Row: {
+          created_at: string
+          end_s: number
+          hook: string | null
+          id: string
+          project_id: string
+          reject_reason: string | null
+          scores: Json
+          start_s: number
+          title: string | null
+          user_id: string
+          viral_score: number | null
+        }
+        Insert: {
+          created_at?: string
+          end_s?: number
+          hook?: string | null
+          id?: string
+          project_id: string
+          reject_reason?: string | null
+          scores?: Json
+          start_s?: number
+          title?: string | null
+          user_id: string
+          viral_score?: number | null
+        }
+        Update: {
+          created_at?: string
+          end_s?: number
+          hook?: string | null
+          id?: string
+          project_id?: string
+          reject_reason?: string | null
+          scores?: Json
+          start_s?: number
+          title?: string | null
+          user_id?: string
+          viral_score?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clip_candidates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clipping_settings: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          is_preset: boolean
+          name: string
+          project_id: string | null
+          settings: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          is_preset?: boolean
+          name?: string
+          project_id?: string | null
+          settings?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          is_preset?: boolean
+          name?: string
+          project_id?: string | null
+          settings?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clipping_settings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clips: {
         Row: {
           captions: Json
@@ -135,16 +229,23 @@ export type Database = {
           end_s: number
           hashtags: string[]
           hook: string | null
+          hooks: Json
           id: string
           idx: number
+          platform_meta: Json
           project_id: string
           reason: string | null
           score: number | null
+          scores: Json
+          speaker: string | null
           start_s: number
+          status: string
+          structure: string | null
           thumbnail_path: string | null
           title: string | null
           user_id: string
           video_path: string | null
+          viral_score: number | null
         }
         Insert: {
           captions?: Json
@@ -153,16 +254,23 @@ export type Database = {
           end_s?: number
           hashtags?: string[]
           hook?: string | null
+          hooks?: Json
           id?: string
           idx?: number
+          platform_meta?: Json
           project_id: string
           reason?: string | null
           score?: number | null
+          scores?: Json
+          speaker?: string | null
           start_s?: number
+          status?: string
+          structure?: string | null
           thumbnail_path?: string | null
           title?: string | null
           user_id: string
           video_path?: string | null
+          viral_score?: number | null
         }
         Update: {
           captions?: Json
@@ -171,16 +279,23 @@ export type Database = {
           end_s?: number
           hashtags?: string[]
           hook?: string | null
+          hooks?: Json
           id?: string
           idx?: number
+          platform_meta?: Json
           project_id?: string
           reason?: string | null
           score?: number | null
+          scores?: Json
+          speaker?: string | null
           start_s?: number
+          status?: string
+          structure?: string | null
           thumbnail_path?: string | null
           title?: string | null
           user_id?: string
           video_path?: string | null
+          viral_score?: number | null
         }
         Relationships: [
           {

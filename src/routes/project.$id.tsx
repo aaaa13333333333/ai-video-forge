@@ -7,6 +7,10 @@ import { AppShell, PageHead } from "@/components/AppShell";
 import { Button, Card, StatusPill } from "@/components/ui-kit";
 import { RequireAuth } from "@/components/RequireAuth";
 import { PublishPanel } from "@/components/PublishPanel";
+import { ClipLeaderboard, ViralScore } from "@/components/ViralScore";
+import type { FactorScores } from "@/lib/clip-settings";
+import { listRejectedCandidates } from "@/lib/clipping.functions";
+
 import {
   getProject,
   regenerateScript,
@@ -720,17 +724,35 @@ function ClipperWorkspace({
             </Card>
           </>
         )}
+        {data.clips.length > 0 && (
+          <>
+            <ClipLeaderboard clips={data.clips as never} />
+            <RejectedExplorer projectId={data.project.id} />
+          </>
+        )}
         {data.clips.length > 0 &&
           data.clips.map((clip) => (
             <Card key={clip.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold">{clip.title}</div>
+                  <div className="flex items-center gap-2 font-semibold">
+                    <ViralScore
+                      score={
+                        (clip as unknown as { viral_score?: number }).viral_score ?? clip.score ?? 0
+                      }
+                      scores={(clip as unknown as { scores?: FactorScores }).scores ?? {}}
+                    />
+                    {clip.title}
+                  </div>
                   <div className="text-xs text-muted-foreground">
-                    {Number(clip.start_s).toFixed(0)}s – {Number(clip.end_s).toFixed(0)}s · score{" "}
+                    {Number(clip.start_s).toFixed(0)}s – {Number(clip.end_s).toFixed(0)}s · quality{" "}
                     {clip.score}
+                    {(clip as unknown as { speaker?: string }).speaker
+                      ? ` · ${(clip as unknown as { speaker?: string }).speaker}`
+                      : ""}
                   </div>
                 </div>
+
                 {clip.thumbnail_path && data.urls[clip.thumbnail_path] ? (
                   <img
                     src={data.urls[clip.thumbnail_path]}
@@ -1442,5 +1464,56 @@ function ExportAllShorts({
     <Button onClick={() => void run()} disabled={!!stage}>
       {stage ?? `✂ Make all ${todo.length} Shorts downloadable`}
     </Button>
+  );
+}
+
+/** Clip discovery explorer: every moment the AI considered but did not select, and why. */
+function RejectedExplorer({ projectId }: { projectId: string }) {
+  const [open, setOpen] = useState(false);
+  const list = useServerFn(listRejectedCandidates);
+  const q = useQuery({
+    queryKey: ["rejected", projectId],
+    queryFn: () => list({ data: { projectId } }),
+    enabled: open,
+  });
+
+  return (
+    <Card className="space-y-3">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between text-left"
+      >
+        <h2 className="text-lg">🔍 Moments we didn’t pick</h2>
+        <span className="text-sm text-primary">{open ? "Hide" : "Explore"}</span>
+      </button>
+      {open && (
+        <>
+          {q.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : !q.data?.length ? (
+            <p className="text-sm text-muted-foreground">Every moment the AI found made the cut.</p>
+          ) : (
+            <ul className="space-y-3 text-sm">
+              {q.data.map((c) => (
+                <li key={c.id} className="border-b border-border pb-3 last:border-0">
+                  <div className="flex items-center gap-2">
+                    <ViralScore
+                      score={c.viral_score}
+                      scores={(c.scores ?? {}) as FactorScores}
+                      size="sm"
+                    />
+                    <span className="font-semibold">{c.title || c.hook || "Untitled moment"}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {Number(c.start_s).toFixed(0)}s – {Number(c.end_s).toFixed(0)}s ·{" "}
+                    {c.reject_reason}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
