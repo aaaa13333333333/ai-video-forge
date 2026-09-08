@@ -17,7 +17,12 @@ import {
   startSceneVideo,
   pollSceneVideo,
 } from "@/lib/studio.functions";
-import { analyzeSource, generateClipThumbnail } from "@/lib/clipper.functions";
+import {
+  analyzeSource,
+  generateClipThumbnail,
+  attachSourceFile,
+  importSourceUrl,
+} from "@/lib/clipper.functions";
 import { signMedia } from "@/lib/media.functions";
 import { useMediaUrls, warmVideo } from "@/lib/media-cache";
 import {
@@ -509,6 +514,87 @@ function SceneCard({
   );
 }
 
+/** Lets a link-only project get the actual video file, so moments can be cut and downloaded. */
+function AttachSource({
+  projectId,
+  sourceUrl,
+  onChange,
+}: {
+  projectId: string;
+  sourceUrl: string | null;
+  onChange: () => void;
+}) {
+  const { user } = useAuth();
+  const attach = useServerFn(attachSourceFile);
+  const importUrl = useServerFn(importSourceUrl);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const upload = async (file: File) => {
+    if (!user) return;
+    setBusy("Uploading your video…");
+    try {
+      const path = `${user.id}/sources/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+      const { error } = await supabase.storage.from("media").upload(path, file);
+      if (error) throw error;
+      await attach({ data: { id: projectId, path } });
+      toast.success("Video attached — you can now cut and download the Shorts");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const fetchLink = async () => {
+    setBusy("Fetching the video from your link…");
+    try {
+      await importUrl({ data: { id: projectId } });
+      toast.success("Video fetched — you can now cut and download the Shorts");
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not fetch that link");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card className="space-y-3 border-primary/40">
+      <h2 className="text-lg">Add the video file to download Shorts</h2>
+      <p className="text-sm text-muted-foreground">
+        This project has no video file yet, so the moments can&apos;t be cut out. Upload the video
+        file — or, if your link points straight at a video file, fetch it here.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => fileRef.current?.click()} disabled={!!busy}>
+          {busy ?? "Upload the video file"}
+        </Button>
+        {sourceUrl ? (
+          <Button variant="outline" onClick={() => void fetchLink()} disabled={!!busy}>
+            Fetch from my link
+          </Button>
+        ) : null}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        accept="video/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void upload(f);
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        YouTube, TikTok and Instagram pages can&apos;t be downloaded for you — save the video first,
+        then upload it.
+      </p>
+    </Card>
+  );
+}
+
 function ClipperWorkspace({
   id,
   data,
@@ -554,6 +640,9 @@ function ClipperWorkspace({
   return (
     <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
       <div className="space-y-5">
+        {data.project.source_path ? null : (
+          <AttachSource projectId={id} sourceUrl={data.project.source_url} onChange={onChange} />
+        )}
         <Card className="space-y-4">
           {sourceUrl && data.project.source_path ? (
             <video

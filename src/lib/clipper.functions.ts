@@ -23,7 +23,7 @@ type ClipperResult = {
 
 const SYSTEM = [
   "You are the clip director of Mr Clipper. Watch the supplied video and return ONLY JSON.",
-  "Keys: summary, language, is_podcast (boolean), speakers (array of labels such as \"Speaker 1\"),",
+  'Keys: summary, language, is_podcast (boolean), speakers (array of labels such as "Speaker 1"),',
   "transcript (array of {start_s, end_s, speaker, text} covering the whole video in short segments),",
   "clips (array of the strongest standalone moments, 3 to 6 of them).",
   "Each clip: start_s and end_s (real seconds inside the source video, 15-60 seconds long),",
@@ -65,6 +65,77 @@ export const createClipperProject = createServerFn({ method: "POST" })
       .single();
     if (error || !project) throw new Error(error?.message ?? "Could not create the project");
     return { projectId: project.id as string };
+  });
+
+/** Points an existing clip project at a video file the user just uploaded from the browser. */
+export const attachSourceFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), path: z.string().min(1) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    if (!data.path.startsWith(`${context.userId}/`)) throw new Error("That file is not yours.");
+    const { error } = await context.supabase
+      .from("projects")
+      .update({ source_path: data.path })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
+ * Fetches a directly-downloadable video link (an .mp4/.mov/.webm file URL) into private
+ * storage so the moments can be cut into downloadable Shorts.
+ */
+export const importSourceUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), url: z.string().url().optional() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { uploadMedia } = await import("./storage.server");
+
+    const { data: project } = await context.supabase
+      .from("projects")
+      .select("id, source_url, source_path")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!project) throw new Error("Project not found");
+
+    const target = data.url ?? project.source_url;
+    if (!target) throw new Error("Add a video link first.");
+    if (!/^https:\/\//i.test(target)) throw new Error("Only https links can be fetched.");
+    if (/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(target)) {
+      throw new Error(
+        "Those pages can't be downloaded on your behalf. Save the video first, then upload the file.",
+      );
+    }
+
+    const res = await fetch(target);
+    if (!res.ok) throw new Error(`Could not fetch that link (${res.status}).`);
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!/^video\//i.test(contentType)) {
+      throw new Error("That link is a web page, not a video file. Upload the video file instead.");
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!bytes.byteLength) throw new Error("That link returned an empty file.");
+    if (bytes.byteLength > 200 * 1024 * 1024) {
+      throw new Error("That video is larger than 200 MB — upload the file instead.");
+    }
+
+    const ext = contentType.includes("webm")
+      ? "webm"
+      : contentType.includes("quicktime")
+        ? "mov"
+        : "mp4";
+    const path = await uploadMedia({
+      userId: context.userId,
+      path: `sources/${data.id}-${Date.now()}.${ext}`,
+      bytes,
+      contentType,
+    });
+    await context.supabase.from("projects").update({ source_path: path }).eq("id", data.id);
+    return { path };
   });
 
 export const analyzeSource = createServerFn({ method: "POST" })
