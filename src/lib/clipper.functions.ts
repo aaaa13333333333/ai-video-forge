@@ -218,10 +218,14 @@ export const importSourceUrl = createServerFn({ method: "POST" })
     if (!target) throw new Error("Add a video link first.");
     if (!/^https:\/\//i.test(target)) throw new Error("Only https links can be fetched.");
     if (/youtu\.be|youtube\.com|tiktok\.com|instagram\.com|facebook\.com/i.test(target)) {
-      throw new Error(
-        "Those pages can't be downloaded on your behalf. Save the video first, then upload the file.",
-      );
+      // Not an error condition: return a message so the page stays usable.
+      return {
+        path: null,
+        message:
+          "Those pages can't be downloaded on your behalf. Save the video first, then upload the file.",
+      };
     }
+
 
     const res = await fetch(target);
     if (!res.ok) throw new Error(`Could not fetch that link (${res.status}).`);
