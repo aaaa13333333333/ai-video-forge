@@ -216,9 +216,10 @@ export const getProject = createServerFn({ method: "POST" })
 
     const urls = await signedUrls([
       project.source_path,
+      project.video_path,
       (project.meta as Record<string, unknown>)?.["audio_path"] as string | undefined,
-      ...(scenes ?? []).flatMap((s) => [s.image_path, s.video_path]),
-      ...(clips ?? []).map((c) => c.thumbnail_path),
+      ...(scenes ?? []).flatMap((s) => [s.image_path, s.video_path, s.audio_path]),
+      ...(clips ?? []).flatMap((c) => [c.thumbnail_path, c.video_path]),
     ]);
 
     return { project, scenes: scenes ?? [], clips: clips ?? [], jobs: jobs ?? [], urls };
