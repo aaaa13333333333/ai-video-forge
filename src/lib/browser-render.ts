@@ -421,8 +421,6 @@ export async function renderTimeline({
 
   if (brand?.outroText) await holdCard(brand.outroText, 1.8);
 
-
-
   const blob = await new Promise<Blob>((resolve) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
     recorder.stop();
@@ -568,4 +566,189 @@ export async function uploadRendered({
     .upload(path, blob, { contentType: blob.type || `video/${ext}`, upsert: true });
   if (error) throw new Error(`Could not save the file: ${error.message}`);
   return path;
+}
+
+/**
+ * Re-renders finished videos into one new file for the video studio: pieces in
+ * the chosen order, trimmed, with titles, fades and a music bed mixed under
+ * the original sound.
+ */
+export type ProgramClip = {
+  videoUrl: string;
+  start: number;
+  end: number;
+  text?: string | null;
+  transition?: "cut" | "fade";
+};
+
+export async function renderProgram({
+  clips,
+  musicUrl,
+  musicVolume = 0.35,
+  voiceVolume = 1,
+  titleText,
+  vertical = true,
+  resolution = "720p",
+  brand,
+  onProgress,
+}: {
+  clips: ProgramClip[];
+  musicUrl?: string | null;
+  musicVolume?: number;
+  voiceVolume?: number;
+  titleText?: string | null;
+  vertical?: boolean;
+  resolution?: ExportResolution;
+  brand?: BrandStyle;
+  onProgress?: (fraction: number) => void;
+}): Promise<{ blob: Blob; ext: string }> {
+  const mimeType = pickMimeType();
+  if (!mimeType) throw new Error("This browser cannot record video. Try Chrome or Edge.");
+  if (!clips.length) throw new Error("Add at least one piece to the timeline first.");
+
+  const size = frameSize(vertical, resolution);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not prepare the canvas.");
+  const textScale = canvas.width / 720;
+  const logo = await loadLogo(brand?.logoUrl);
+
+  const audioCtx = new AudioContext();
+  const dest = audioCtx.createMediaStreamDestination();
+  const stream = canvas.captureStream(30);
+  dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+
+  let music: HTMLAudioElement | null = null;
+  if (musicUrl) {
+    music = new Audio(musicUrl);
+    music.crossOrigin = "anonymous";
+    music.loop = true;
+    try {
+      const gain = audioCtx.createGain();
+      gain.gain.value = Math.max(0, Math.min(1, musicVolume));
+      audioCtx.createMediaElementSource(music).connect(gain).connect(dest);
+      await music.play();
+    } catch {
+      /* music unavailable in this browser */
+    }
+  }
+
+  const chunks: Blob[] = [];
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: bitrateFor(resolution),
+  });
+  recorder.ondataavailable = (e) => {
+    if (e.data.size) chunks.push(e.data);
+  };
+  recorder.start(500);
+
+  if (titleText) {
+    await new Promise<void>((resolve) => {
+      const from = performance.now();
+      const tick = () => {
+        drawBrandCard(
+          ctx,
+          titleText,
+          brand ?? DEFAULT_BRAND,
+          canvas.width,
+          canvas.height,
+          textScale,
+        );
+        if ((performance.now() - from) / 1000 >= 1.6) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  const total = clips.reduce((s, c) => s + Math.max(0.3, c.end - c.start), 0) || 1;
+  let elapsed = 0;
+
+  for (const clip of clips) {
+    const length = Math.max(0.3, clip.end - clip.start);
+    const video = document.createElement("video");
+    video.src = clip.videoUrl;
+    video.crossOrigin = "anonymous";
+    video.playsInline = true;
+    video.preload = "auto";
+    await new Promise<void>((resolve) => {
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => resolve();
+    });
+    try {
+      const gain = audioCtx.createGain();
+      gain.gain.value = Math.max(0, Math.min(1.5, voiceVolume));
+      audioCtx.createMediaElementSource(video).connect(gain).connect(dest);
+    } catch {
+      /* original sound unavailable in this browser */
+    }
+    video.currentTime = clip.start;
+    await new Promise<void>((resolve) => {
+      video.onseeked = () => resolve();
+      setTimeout(resolve, 1200);
+    });
+    await video.play().catch(() => undefined);
+
+    const fade = clip.transition === "fade";
+    const started = performance.now();
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        const local = (performance.now() - started) / 1000;
+        ctx.fillStyle = brand?.secondaryColor ?? "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (vw && vh) {
+          const scale = Math.max(canvas.width / vw, canvas.height / vh);
+          const dw = vw * scale;
+          const dh = vh * scale;
+          ctx.save();
+          if (fade) {
+            const inA = Math.min(1, local / 0.5);
+            const outA = Math.min(1, Math.max(0, (length - local) / 0.5));
+            ctx.globalAlpha = Math.min(inA, outA);
+          }
+          ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+          ctx.restore();
+        }
+        if (clip.text) {
+          drawBanner(
+            ctx,
+            clip.text,
+            canvas.width,
+            canvas.height * 0.2,
+            48 * textScale,
+            brand?.primaryColor ?? "#FFE01B",
+            brand?.displayFont,
+          );
+        }
+        drawWatermark(ctx, logo, brand, canvas.width, canvas.height);
+        onProgress?.(Math.min(1, (elapsed + local) / total));
+        if (local >= length || video.ended) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+
+    elapsed += length;
+    video.pause();
+  }
+
+  music?.pause();
+  const blob = await new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+    recorder.stop();
+  });
+  stream.getTracks().forEach((t) => t.stop());
+  await audioCtx.close().catch(() => undefined);
+  return { blob, ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm" };
 }
