@@ -626,16 +626,31 @@ function ClipperWorkspace({
                 <Button variant="ghost" onClick={() => makeThumb.mutate(clip.id)}>
                   {makeThumb.isPending ? "Generating…" : "Generate thumbnail"}
                 </Button>
-                {sourceUrl && data.project.source_path ? (
-                  <ClipExportButton clip={clip} sourceUrl={sourceUrl} onChange={onChange} />
-                ) : null}
                 {clip.video_path && data.urls[clip.video_path] ? (
                   <a
-                    href={data.urls[clip.video_path]}
+                    href={downloadUrl(data.urls[clip.video_path]!, clip.title ?? "short")}
                     download
                     className="self-center text-sm font-semibold text-primary underline"
                   >
-                    Download Short
+                    ⬇ Download Short
+                  </a>
+                ) : sourceUrl && data.project.source_path ? (
+                  <ClipExportButton clip={clip} sourceUrl={sourceUrl} onChange={onChange} />
+                ) : (
+                  <span className="self-center text-xs text-muted-foreground">
+                    Upload the video file to this project to download this moment as a Short.
+                  </span>
+                )}
+                {clip.thumbnail_path && data.urls[clip.thumbnail_path] ? (
+                  <a
+                    href={downloadUrl(
+                      data.urls[clip.thumbnail_path]!,
+                      `${clip.title ?? "short"}-cover.jpg`,
+                    )}
+                    download
+                    className="self-center text-sm text-muted-foreground underline"
+                  >
+                    Download cover
                   </a>
                 ) : null}
               </div>
