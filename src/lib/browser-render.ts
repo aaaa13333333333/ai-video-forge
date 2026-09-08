@@ -314,6 +314,23 @@ export async function renderTimeline({
 
   recorder.start(500);
 
+  /** Holds a full-frame brand card (intro/outro) on screen for a moment. */
+  const holdCard = (text: string, seconds: number) =>
+    new Promise<void>((resolve) => {
+      const from = performance.now();
+      const tick = () => {
+        drawBrandCard(ctx, text, brand ?? DEFAULT_BRAND, canvas.width, canvas.height, textScale);
+        if ((performance.now() - from) / 1000 >= seconds) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+
+  if (brand?.introText) await holdCard(brand.introText, 1.6);
+
   const total = scenes.reduce((s, x) => s + x.seconds, 0) || 1;
   let elapsed = 0;
 
