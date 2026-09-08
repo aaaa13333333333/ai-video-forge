@@ -554,7 +554,11 @@ function AttachSource({
   const fetchLink = async () => {
     setBusy("Fetching the video from your link…");
     try {
-      await importUrl({ data: { id: projectId } });
+      const res = await importUrl({ data: { id: projectId } });
+      if (res.message) {
+        toast.error(res.message);
+        return;
+      }
       toast.success("Video fetched — you can now cut and download the Shorts");
       onChange();
     } catch (e) {
@@ -563,6 +567,7 @@ function AttachSource({
       setBusy(null);
     }
   };
+
 
   return (
     <Card className="space-y-3 border-primary/40">
