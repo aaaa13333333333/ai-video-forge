@@ -182,6 +182,20 @@ function Library() {
                 <div>
                   <div className="truncate font-semibold">{a.name}</div>
                   <div className="text-xs uppercase tracking-wider text-primary">{a.kind}</div>
+                  {cost ? (
+                    <div className="mt-2 flex items-baseline justify-between rounded-lg bg-surface-2 px-3 py-2">
+                      <span className="text-sm font-semibold">
+                        ≈ {formatCredits(cost.credits)} credits
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {cost.exact ? "" : "~"}
+                        {Math.round(cost.seconds)}s
+                        {(a.meta as { resolution?: string } | null)?.resolution
+                          ? ` · ${(a.meta as { resolution?: string }).resolution}`
+                          : ""}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   {url ? (
