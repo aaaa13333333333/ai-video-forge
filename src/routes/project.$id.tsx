@@ -1108,7 +1108,67 @@ function RenderPanel({
   );
 }
 
-/** Cuts a real Short out of the uploaded source, captions burned in. */
+/** Cuts one Short out of the uploaded source with captions burned in, and stores it. */
+async function cutShort({
+  clip,
+  sourceUrl,
+  brand,
+  userId,
+  attach,
+  onProgress,
+}: {
+  clip: ProjectData["clips"][number];
+  sourceUrl: string;
+  brand: BrandStyle;
+  userId: string;
+  attach: (args: {
+    data: {
+      path: string;
+      clipId: string;
+      projectId: string;
+      name: string;
+      seconds: number;
+    };
+  }) => Promise<{ url: string | null }>;
+  onProgress: (pct: number) => void;
+}) {
+  const startS = Number(clip.start_s);
+  const endS = Number(clip.end_s);
+  const lines = ((clip.captions ?? []) as { text: string }[]).filter((c) => c.text);
+  const per = lines.length ? (endS - startS) / lines.length : 0;
+  const { blob, ext } = await renderSegment({
+    videoUrl: sourceUrl,
+    start: startS,
+    end: endS,
+    vertical: true,
+    brand,
+    hook: clip.hook,
+    captions: lines.map((c, i) => ({
+      start: startS + i * per,
+      end: startS + (i + 1) * per,
+      text: c.text,
+    })),
+    onProgress: (f) => onProgress(Math.round(f * 100)),
+  });
+  const path = await uploadRendered({
+    supabase: supabase as never,
+    userId,
+    blob,
+    ext,
+    prefix: `short-${clip.id}`,
+  });
+  const saved = await attach({
+    data: {
+      path,
+      clipId: clip.id,
+      projectId: clip.project_id as string,
+      name: clip.title ?? "Short",
+      seconds: endS - startS,
+    },
+  });
+  return saved.url;
+}
+
 function ClipExportButton({
   clip,
   sourceUrl,
@@ -1133,42 +1193,16 @@ function ClipExportButton({
     }
     setBusy(true);
     try {
-      const startS = Number(clip.start_s);
-      const endS = Number(clip.end_s);
-      const lines = ((clip.captions ?? []) as { text: string }[]).filter((c) => c.text);
-      const per = lines.length ? (endS - startS) / lines.length : 0;
-      const { blob, ext } = await renderSegment({
-        videoUrl: sourceUrl,
-        start: startS,
-        end: endS,
-        vertical: true,
+      const saved = await cutShort({
+        clip,
+        sourceUrl,
         brand,
-        hook: clip.hook,
-        captions: lines.map((c, i) => ({
-          start: startS + i * per,
-          end: startS + (i + 1) * per,
-          text: c.text,
-        })),
-        onProgress: (f) => setPct(Math.round(f * 100)),
-      });
-      const path = await uploadRendered({
-        supabase: supabase as never,
         userId: user.id,
-        blob,
-        ext,
-        prefix: `short-${clip.id}`,
+        attach,
+        onProgress: setPct,
       });
-      const saved = await attach({
-        data: {
-          path,
-          clipId: clip.id,
-          projectId: clip.project_id as string,
-          name: clip.title ?? "Short",
-          seconds: endS - startS,
-        },
-      });
-      setUrl(saved.url);
-      toast.success("Short exported to your library");
+      setUrl(saved);
+      toast.success("Short is ready to download");
       onChange();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Export failed");
@@ -1180,13 +1214,70 @@ function ClipExportButton({
   return (
     <>
       <Button variant="outline" onClick={run} disabled={busy}>
-        {busy ? `Cutting… ${pct}%` : "✂ Export Short"}
+        {busy ? `Cutting… ${pct}%` : url ? "✂ Cut again" : "✂ Make downloadable Short"}
       </Button>
       {url ? (
-        <a href={url} download className="self-center text-sm font-semibold text-primary underline">
-          Download
+        <a
+          href={downloadUrl(url, clip.title ?? "short")}
+          download
+          className="self-center text-sm font-semibold text-primary underline"
+        >
+          ⬇ Download Short
         </a>
       ) : null}
     </>
+  );
+}
+
+/** Cuts every remaining moment into a Short, one after another. */
+function ExportAllShorts({
+  clips,
+  sourceUrl,
+  onChange,
+}: {
+  clips: ProjectData["clips"];
+  sourceUrl: string;
+  onChange: () => void;
+}) {
+  const { user } = useAuth();
+  const brand = useBrandStyle();
+  const attach = useServerFn(attachRenderedVideo);
+  const [stage, setStage] = useState<string | null>(null);
+
+  const todo = clips.filter((c) => !c.video_path);
+  if (!todo.length) return null;
+
+  const run = async () => {
+    if (!user) return;
+    if (!pickMimeType()) {
+      toast.error("This browser cannot export video. Try Chrome or Edge.");
+      return;
+    }
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        setStage(`Cutting Short ${i + 1} of ${todo.length}…`);
+        await cutShort({
+          clip: todo[i]!,
+          sourceUrl,
+          brand,
+          userId: user.id,
+          attach,
+          onProgress: (p) => setStage(`Cutting Short ${i + 1} of ${todo.length} · ${p}%`),
+        });
+      }
+      setStage(null);
+      onChange();
+      toast.success("All Shorts are ready to download");
+    } catch (e) {
+      setStage(null);
+      onChange();
+      toast.error(e instanceof Error ? e.message : "Could not cut all the Shorts");
+    }
+  };
+
+  return (
+    <Button onClick={() => void run()} disabled={!!stage}>
+      {stage ?? `✂ Make all ${todo.length} Shorts downloadable`}
+    </Button>
   );
 }
