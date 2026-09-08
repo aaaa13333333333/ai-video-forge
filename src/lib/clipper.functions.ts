@@ -252,7 +252,11 @@ export const importSourceUrl = createServerFn({ method: "POST" })
 
 export const analyzeSource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .inputValidator((data: unknown) =>
+    z
+      .object({ id: z.string().uuid(), settings: z.record(z.string(), z.unknown()).optional() })
+      .parse(data),
+  )
   .handler(async ({ data, context }) => {
     const { generateJson } = await import("./ai-providers.server");
     const { signedUrl } = await import("./storage.server");
@@ -268,6 +272,23 @@ export const analyzeSource = createServerFn({ method: "POST" })
       ? await signedUrl(project.source_path, 3600)
       : project.source_url;
     if (!mediaUrl) throw new Error("Add a video file or link first.");
+
+    // Settings resolve in order: platform defaults → your saved defaults → this project → this run.
+    const { data: rows } = await context.supabase
+      .from("clipping_settings")
+      .select("project_id, is_default, settings")
+      .or(`project_id.eq.${project.id},is_default.eq.true`);
+    const saved = (rows ?? []).find((r) => r.is_default && !r.project_id)?.settings as
+      | Partial<ClipSettings>
+      | undefined;
+    const perProject = (rows ?? []).find((r) => r.project_id === project.id)?.settings as
+      | Partial<ClipSettings>
+      | undefined;
+    const settings = mergeSettings(
+      saved,
+      perProject,
+      (data.settings ?? undefined) as Partial<ClipSettings> | undefined,
+    );
 
     const { data: job } = await context.supabase
       .from("jobs")
@@ -288,29 +309,57 @@ export const analyzeSource = createServerFn({ method: "POST" })
         content: [
           {
             type: "text",
-            text: `Find the best short-form moments in this video. Target format: ${project.format}. Caption style: ${project.caption_style ?? "Mr Clipper Bold"}.`,
+            text: `Find every strong short-form moment in this video, then judge it honestly.\n${settingsBrief(settings)}`,
           },
           { type: "video_url", video_url: { url: mediaUrl } },
         ],
       });
 
+      const candidates = (result.candidates?.length ? result.candidates : (result.clips ?? [])).slice(
+        0,
+        24,
+      );
+      const { selected, rejected, coverage } = selectClips(candidates, settings);
+
       await context.supabase.from("clips").delete().eq("project_id", project.id);
-      const clips = (result.clips ?? []).slice(0, 8);
-      if (clips.length) {
+      await context.supabase.from("clip_candidates").delete().eq("project_id", project.id);
+
+      if (selected.length) {
         await context.supabase.from("clips").insert(
-          clips.map((c, idx) => ({
+          selected.map((c, idx) => ({
             user_id: context.userId,
             project_id: project.id,
             idx,
-            start_s: Number(c.start_s) || 0,
-            end_s: Number(c.end_s) || 0,
+            start_s: c.start_s,
+            end_s: c.end_s,
             hook: c.hook ?? "",
             title: c.title ?? "",
             description: c.description ?? "",
             reason: c.reason ?? "",
-            score: Math.round(Number(c.score) || 0),
+            score: c.quality,
+            viral_score: c.viral,
+            scores: (c.scores ?? {}) as never,
+            hooks: (c.hooks ?? []) as never,
+            structure: c.structure ?? null,
+            speaker: c.speaker ?? null,
+            platform_meta: (c.platform_meta ?? {}) as never,
             hashtags: c.hashtags ?? [],
-            captions: c.captions ?? [],
+            captions: (c.captions ?? []) as never,
+          })),
+        );
+      }
+      if (rejected.length) {
+        await context.supabase.from("clip_candidates").insert(
+          rejected.slice(0, 30).map((c) => ({
+            user_id: context.userId,
+            project_id: project.id,
+            start_s: c.start_s,
+            end_s: c.end_s,
+            hook: c.hook ?? "",
+            title: c.title ?? "",
+            viral_score: c.viral,
+            scores: (c.scores ?? {}) as never,
+            reject_reason: c.reject_reason,
           })),
         );
       }
@@ -323,10 +372,18 @@ export const analyzeSource = createServerFn({ method: "POST" })
             ...((project.meta as Record<string, unknown>) ?? {}),
             summary: result.summary ?? "",
             language: result.language ?? "",
+            content_type: result.content_type ?? "",
+            speech_density: result.speech_density ?? "",
+            source_potential: Math.round(Number(result.source_potential) || 0),
+            recommendation: result.recommendation ?? "",
             is_podcast: !!result.is_podcast,
             speakers: result.speakers ?? [],
             transcript: (result.transcript ?? []).slice(0, 400),
             provider: provider.model,
+            settings_used: settings as unknown as Record<string, unknown>,
+            candidates_found: candidates.length,
+            clips_selected: selected.length,
+            unique_coverage: coverage,
           },
         })
         .eq("id", project.id);
@@ -349,7 +406,13 @@ export const analyzeSource = createServerFn({ method: "POST" })
           .eq("id", job.id);
       }
 
-      return { clips: clips.length, isPodcast: !!result.is_podcast };
+      return {
+        clips: selected.length,
+        rejected: rejected.length,
+        candidates: candidates.length,
+        coverage,
+        isPodcast: !!result.is_podcast,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Analysis failed";
       if (job) {
@@ -361,6 +424,7 @@ export const analyzeSource = createServerFn({ method: "POST" })
       throw new Error(message);
     }
   });
+
 
 export const generateClipThumbnail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
