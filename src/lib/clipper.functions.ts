@@ -26,39 +26,6 @@ type Candidate = {
   captions?: { start_s: number; end_s: number; text: string; highlight?: string }[];
 };
 
-type ClipperResult = {
-  summary: string;
-  language: string;
-  content_type?: string;
-  is_podcast: boolean;
-  speech_density?: string;
-  source_potential?: number;
-  recommendation?: string;
-  speakers: string[];
-  transcript: { start_s: number; end_s: number; speaker?: string; text: string }[];
-  candidates?: Candidate[];
-  clips?: Candidate[];
-};
-
-const SYSTEM = [
-  "You are the clip director of Mr Clipper. Watch the whole supplied video before deciding anything, then return ONLY JSON.",
-  "Keys: summary, language, content_type (e.g. Podcast, Interview, Tutorial, Gaming, Vlog, News),",
-  'is_podcast (boolean), speech_density ("low" | "medium" | "high"), speakers (array of labels such as "Speaker 1"),',
-  "source_potential (0-100, how much strong short-form material this source really contains),",
-  "recommendation (one sentence of setting advice for this specific source),",
-  "transcript (array of {start_s, end_s, speaker, text} covering the whole video in short segments),",
-  "candidates (array of EVERY moment you considered — 8 to 20 of them, strongest first).",
-  "Each candidate: start_s and end_s (real seconds in the source; a complete thought with a natural start and ending),",
-  "hook (scroll-stopping opening line), hooks (array of alternative hook variations), title, description,",
-  "reason (why this moment works or why it is weak), structure (e.g. 'Hook → Story → Payoff'), speaker,",
-  "hashtags (6-10 strings starting with #), quality (0-100 craft quality),",
-  "scores: an object with hook, retention, emotion, story, value, pacing, visual, topic, audio, social — each 0-100 and honestly judged from the content,",
-  "platform_meta: per-platform text keyed by tiktok, youtube, instagram, linkedin, facebook, x (each {title, caption, hashtags}),",
-  "captions (array of {start_s, end_s, text, highlight}) where text is at most 6 words and highlight is the single most important word.",
-  "Be strict and honest with scores — do not give everything a high score. Timestamps must be accurate.",
-  "Never claim a clip will go viral and never change what a speaker meant.",
-].join(" ");
-
 /** Word overlap between two transcript excerpts, used by the no-repetition engine. */
 function similarity(a: string, b: string) {
   const setA = new Set(
@@ -279,8 +246,9 @@ export const analyzeSource = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { generateJson } = await import("./ai-providers.server");
-    const { signedUrl } = await import("./storage.server");
+    const { downloadMedia } = await import("./storage.server");
+    const { transcribeMedia } = await import("./transcribe.server");
+    const { describeSource, detectCandidates } = await import("./analysis.server");
 
     const { data: project } = await context.supabase
       .from("projects")
@@ -288,11 +256,11 @@ export const analyzeSource = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .maybeSingle();
     if (!project) throw new Error("Project not found");
-
-    const mediaUrl = project.source_path
-      ? await signedUrl(project.source_path, 3600)
-      : project.source_url;
-    if (!mediaUrl) throw new Error("Add a video file or link first.");
+    if (!project.source_path) {
+      throw new Error(
+        "Upload the video file (or fetch a direct video link) first — Mr Clipper needs the real file to transcribe it.",
+      );
+    }
 
     // Settings resolve in order: platform defaults → your saved defaults → this project → this run.
     const { data: rows } = await context.supabase
@@ -316,28 +284,61 @@ export const analyzeSource = createServerFn({ method: "POST" })
         project_id: project.id,
         type: "VIDEO_ANALYSIS",
         status: "running",
-        progress: 10,
+        progress: 5,
       })
       .select()
       .single();
+    const setProgress = async (progress: number, stage: string) => {
+      if (!job) return;
+      await context.supabase
+        .from("jobs")
+        .update({ progress, error: null, result: { stage } as never })
+        .eq("id", job.id);
+    };
 
     try {
-      const { data: result, provider } = await generateJson<ClipperResult>({
-        capability: "analysis",
-        system: SYSTEM,
-        content: [
-          {
-            type: "text",
-            text: `Find every strong short-form moment in this video, then judge it honestly.\n${settingsBrief(settings)}`,
-          },
-          { type: "video_url", video_url: { url: mediaUrl } },
-        ],
+      // 1. Real transcription of the real file.
+      await setProgress(15, "TRANSCRIBING");
+      const bytes = await downloadMedia(project.source_path);
+      const ext = project.source_path.split(".").pop()?.toLowerCase() ?? "mp4";
+      const contentType =
+        ext === "webm" ? "video/webm" : ext === "mov" ? "video/quicktime" : "video/mp4";
+      const transcript = await transcribeMedia({
+        bytes,
+        contentType,
+        filename: `source.${ext}`,
+        ...(project.language && project.language !== "Auto detect"
+          ? { language: String(project.language) }
+          : {}),
+      });
+      const duration = transcript.duration_s;
+
+      // 2. Whole-transcript understanding.
+      await setProgress(35, "ANALYZING");
+      const { overview } = await describeSource(transcript.segments, duration);
+
+      // 3. Candidate detection across the whole video, window by window.
+      await setProgress(50, "FINDING_CLIPS");
+      const detection = await detectCandidates({
+        segments: transcript.segments,
+        durationSeconds: duration,
+        settings,
+        overview,
+        onProgress: async (done, total) =>
+          setProgress(50 + Math.round((done / total) * 30), "FINDING_CLIPS"),
       });
 
-      const candidates = (
-        result.candidates?.length ? result.candidates : (result.clips ?? [])
-      ).slice(0, 24);
-      const { selected, rejected, coverage } = selectClips(candidates, settings);
+      // 4. Scoring, filtering and ranking against the user's settings.
+      await setProgress(85, "SCORING");
+      const { selected, rejected, coverage } = selectClips(
+        detection.candidates as Candidate[],
+        settings,
+      );
+      if (!detection.candidates.length) {
+        throw new Error(
+          "No usable spoken moments were found in that video. Try a source with clearer speech.",
+        );
+      }
 
       await context.supabase.from("clips").delete().eq("project_id", project.id);
       await context.supabase.from("clip_candidates").delete().eq("project_id", project.id);
@@ -388,18 +389,22 @@ export const analyzeSource = createServerFn({ method: "POST" })
           status: "Generated",
           meta: {
             ...((project.meta as Record<string, unknown>) ?? {}),
-            summary: result.summary ?? "",
-            language: result.language ?? "",
-            content_type: result.content_type ?? "",
-            speech_density: result.speech_density ?? "",
-            source_potential: Math.round(Number(result.source_potential) || 0),
-            recommendation: result.recommendation ?? "",
-            is_podcast: !!result.is_podcast,
-            speakers: result.speakers ?? [],
-            transcript: (result.transcript ?? []).slice(0, 400),
-            provider: provider.model,
+            summary: overview.summary,
+            language: overview.language || transcript.language,
+            content_type: overview.content_type,
+            speech_density: overview.speech_density,
+            topics: overview.topics,
+            source_potential: overview.source_potential,
+            recommendation: overview.recommendation,
+            is_podcast: overview.is_podcast,
+            speakers: overview.speakers,
+            transcript: transcript.segments.slice(0, 1200),
+            duration_s: duration,
+            transcribed_with: transcript.model,
+            provider: detection.model,
+            analysis_windows: detection.windows,
             settings_used: settings as never,
-            candidates_found: candidates.length,
+            candidates_found: detection.candidates.length,
             clips_selected: selected.length,
             unique_coverage: coverage,
           },
@@ -411,25 +416,28 @@ export const analyzeSource = createServerFn({ method: "POST" })
         project_id: project.id,
         kind: "script",
         name: `${project.title} — transcript`,
-        content: (result.transcript ?? [])
+        content: transcript.segments
           .map((t) => `[${Math.round(t.start_s)}s] ${t.speaker ? `${t.speaker}: ` : ""}${t.text}`)
           .join("\n"),
         tags: ["transcript"],
+        meta: { model: transcript.model, duration_s: duration, language: transcript.language },
       });
 
       if (job) {
         await context.supabase
           .from("jobs")
-          .update({ status: "completed", progress: 100, provider: provider.model })
+          .update({ status: "completed", progress: 100, provider: detection.model })
           .eq("id", job.id);
       }
 
       return {
         clips: selected.length,
         rejected: rejected.length,
-        candidates: candidates.length,
+        candidates: detection.candidates.length,
         coverage,
-        isPodcast: !!result.is_podcast,
+        isPodcast: overview.is_podcast,
+        durationSeconds: duration,
+        transcriptSegments: transcript.segments.length,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Analysis failed";
