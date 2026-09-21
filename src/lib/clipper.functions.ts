@@ -268,11 +268,9 @@ export const analyzeSource = createServerFn({ method: "POST" })
       .select("project_id, is_default, settings")
       .or(`project_id.eq.${project.id},is_default.eq.true`);
     const saved = (rows ?? []).find((r) => r.is_default && !r.project_id)?.settings as
-      | Partial<ClipSettings>
-      | undefined;
+      Partial<ClipSettings> | undefined;
     const perProject = (rows ?? []).find((r) => r.project_id === project.id)?.settings as
-      | Partial<ClipSettings>
-      | undefined;
+      Partial<ClipSettings> | undefined;
     const settings = mergeSettings(
       saved,
       perProject,
@@ -452,7 +450,6 @@ export const analyzeSource = createServerFn({ method: "POST" })
       throw new Error(message);
     }
   });
-
 
 export const generateClipThumbnail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

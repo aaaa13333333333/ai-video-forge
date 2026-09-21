@@ -160,7 +160,10 @@ export async function transcribeMedia({
 
 export function transcriptText(segments: TranscriptSegment[]) {
   return segments
-    .map((s) => `[${s.start_s.toFixed(1)}-${s.end_s.toFixed(1)}] ${s.speaker ? `${s.speaker}: ` : ""}${s.text}`)
+    .map(
+      (s) =>
+        `[${s.start_s.toFixed(1)}-${s.end_s.toFixed(1)}] ${s.speaker ? `${s.speaker}: ` : ""}${s.text}`,
+    )
     .join("\n");
 }
 
