@@ -34,6 +34,7 @@ export const PROVIDERS: Record<Capability, ProviderEntry[]> = {
     { id: "gemini-image-pro", vendor: "Google", model: "google/gemini-3-pro-image" },
   ],
   video: [
+    { id: "seedance-2-5", vendor: "Other", model: "bytedance/dreamina-seedance-2-5" },
     { id: "gemini-omni", vendor: "Google", model: "google/gemini-omni-1.1-flash" },
     { id: "veo-lite", vendor: "Google", model: "google/veo-3.1-lite" },
   ],
@@ -87,7 +88,13 @@ async function withFallback<T>(
   run: (provider: ProviderEntry) => Promise<T>,
   opts: { preferDraft?: boolean | undefined } = {},
 ): Promise<{ result: T; provider: ProviderEntry }> {
-  const list = [...PROVIDERS[capability]].sort((a, b) =>
+  const list = [
+    ...(capability === "video"
+      ? PROVIDERS.video.filter(
+          (p) => !p.model.startsWith("bytedance/") || !!process.env["ARK_API_KEY"],
+        )
+      : PROVIDERS[capability]),
+  ].sort((a, b) =>
     opts.preferDraft ? Number(!!b.draft) - Number(!!a.draft) : 0,
   );
   let lastError: unknown;
@@ -232,6 +239,11 @@ export async function startVideoJob({
   aspectRatio?: "16:9" | "9:16";
 }): Promise<{ id: string; provider: ProviderEntry }> {
   const { result, provider } = await withFallback("video", async (p) => {
+    if (p.model.startsWith("bytedance/")) {
+      const { startSeedanceJob, seedanceEnabled } = await import("./seedance.server");
+      if (!seedanceEnabled()) throw new Error("Seedance is not connected yet.");
+      return startSeedanceJob({ prompt, seconds, resolution, aspectRatio });
+    }
     const body = p.model.includes("omni")
       ? {
           model: p.model,
@@ -276,6 +288,13 @@ function toBase64(bytes: Uint8Array) {
  * Only the latest-generation model supports this, so no provider fallback:
  * the finished job returns the FULL merged video (source + new seconds).
  */
+/** Seedance is only offered once its key exists, so the list stays honest. */
+export function availableVideoProviders() {
+  return PROVIDERS.video.filter(
+    (p) => !p.model.startsWith("bytedance/") || !!process.env["ARK_API_KEY"],
+  );
+}
+
 export async function startVideoExtension({
   videoBytes,
   prompt,
@@ -304,6 +323,10 @@ export async function startVideoExtension({
 }
 
 export async function getVideoJob(id: string) {
+  if (id.startsWith("seedance:")) {
+    const { getSeedanceJob } = await import("./seedance.server");
+    return getSeedanceJob(id);
+  }
   const res = await fetch(`${GATEWAY}/videos/${id}`, {
     headers: { Authorization: `Bearer ${apiKey()}` },
   });
@@ -316,6 +339,10 @@ export async function getVideoJob(id: string) {
 }
 
 export async function downloadVideo(id: string) {
+  if (id.startsWith("seedance:")) {
+    const { downloadSeedanceVideo } = await import("./seedance.server");
+    return downloadSeedanceVideo(id);
+  }
   const res = await fetch(`${GATEWAY}/videos/${id}/content`, {
     headers: { Authorization: `Bearer ${apiKey()}` },
   });
