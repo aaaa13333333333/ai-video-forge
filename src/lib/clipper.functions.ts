@@ -26,39 +26,6 @@ type Candidate = {
   captions?: { start_s: number; end_s: number; text: string; highlight?: string }[];
 };
 
-type ClipperResult = {
-  summary: string;
-  language: string;
-  content_type?: string;
-  is_podcast: boolean;
-  speech_density?: string;
-  source_potential?: number;
-  recommendation?: string;
-  speakers: string[];
-  transcript: { start_s: number; end_s: number; speaker?: string; text: string }[];
-  candidates?: Candidate[];
-  clips?: Candidate[];
-};
-
-const SYSTEM = [
-  "You are the clip director of Mr Clipper. Watch the whole supplied video before deciding anything, then return ONLY JSON.",
-  "Keys: summary, language, content_type (e.g. Podcast, Interview, Tutorial, Gaming, Vlog, News),",
-  'is_podcast (boolean), speech_density ("low" | "medium" | "high"), speakers (array of labels such as "Speaker 1"),',
-  "source_potential (0-100, how much strong short-form material this source really contains),",
-  "recommendation (one sentence of setting advice for this specific source),",
-  "transcript (array of {start_s, end_s, speaker, text} covering the whole video in short segments),",
-  "candidates (array of EVERY moment you considered — 8 to 20 of them, strongest first).",
-  "Each candidate: start_s and end_s (real seconds in the source; a complete thought with a natural start and ending),",
-  "hook (scroll-stopping opening line), hooks (array of alternative hook variations), title, description,",
-  "reason (why this moment works or why it is weak), structure (e.g. 'Hook → Story → Payoff'), speaker,",
-  "hashtags (6-10 strings starting with #), quality (0-100 craft quality),",
-  "scores: an object with hook, retention, emotion, story, value, pacing, visual, topic, audio, social — each 0-100 and honestly judged from the content,",
-  "platform_meta: per-platform text keyed by tiktok, youtube, instagram, linkedin, facebook, x (each {title, caption, hashtags}),",
-  "captions (array of {start_s, end_s, text, highlight}) where text is at most 6 words and highlight is the single most important word.",
-  "Be strict and honest with scores — do not give everything a high score. Timestamps must be accurate.",
-  "Never claim a clip will go viral and never change what a speaker meant.",
-].join(" ");
-
 /** Word overlap between two transcript excerpts, used by the no-repetition engine. */
 function similarity(a: string, b: string) {
   const setA = new Set(
@@ -327,7 +294,7 @@ export const analyzeSource = createServerFn({ method: "POST" })
       if (!job) return;
       await context.supabase
         .from("jobs")
-        .update({ progress, error: null, meta: { stage } as never })
+        .update({ progress, error: null, result: { stage } as never })
         .eq("id", job.id);
     };
 
