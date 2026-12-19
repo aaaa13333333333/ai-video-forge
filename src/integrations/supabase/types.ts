@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -20,19 +20,20 @@ export type Database = {
           created_at: string
           id: string
           kind: string
-          meta: Json
+          meta: NonNullable<Json>
           name: string
           path: string | null
           project_id: string | null
           tags: string[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string
           id?: string
           kind: string
-          meta?: Json
+          meta?: NonNullable<Json>
           name: string
           path?: string | null
           project_id?: string | null
@@ -44,7 +45,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           name?: string
           path?: string | null
           project_id?: string | null
@@ -74,7 +75,7 @@ export type Database = {
           id: string
           intro_text: string | null
           logo_path: string | null
-          meta: Json
+          meta: NonNullable<Json>
           outro_text: string | null
           primary_color: string | null
           secondary_color: string | null
@@ -83,6 +84,7 @@ export type Database = {
           watermark_opacity: number | null
           watermark_position: string | null
         }
+        ComputedFields: never
         Insert: {
           brand_name?: string | null
           caption_font?: string | null
@@ -95,7 +97,7 @@ export type Database = {
           id?: string
           intro_text?: string | null
           logo_path?: string | null
-          meta?: Json
+          meta?: NonNullable<Json>
           outro_text?: string | null
           primary_color?: string | null
           secondary_color?: string | null
@@ -116,7 +118,7 @@ export type Database = {
           id?: string
           intro_text?: string | null
           logo_path?: string | null
-          meta?: Json
+          meta?: NonNullable<Json>
           outro_text?: string | null
           primary_color?: string | null
           secondary_color?: string | null
@@ -135,12 +137,13 @@ export type Database = {
           id: string
           project_id: string
           reject_reason: string | null
-          scores: Json
+          scores: NonNullable<Json>
           start_s: number
           title: string | null
           user_id: string
           viral_score: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_s?: number
@@ -148,7 +151,7 @@ export type Database = {
           id?: string
           project_id: string
           reject_reason?: string | null
-          scores?: Json
+          scores?: NonNullable<Json>
           start_s?: number
           title?: string | null
           user_id: string
@@ -161,7 +164,7 @@ export type Database = {
           id?: string
           project_id?: string
           reject_reason?: string | null
-          scores?: Json
+          scores?: NonNullable<Json>
           start_s?: number
           title?: string | null
           user_id?: string
@@ -185,10 +188,11 @@ export type Database = {
           is_preset: boolean
           name: string
           project_id: string | null
-          settings: Json
+          settings: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -196,7 +200,7 @@ export type Database = {
           is_preset?: boolean
           name?: string
           project_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -207,7 +211,7 @@ export type Database = {
           is_preset?: boolean
           name?: string
           project_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -223,20 +227,20 @@ export type Database = {
       }
       clips: {
         Row: {
-          captions: Json
+          captions: NonNullable<Json>
           created_at: string
           description: string | null
           end_s: number
           hashtags: string[]
           hook: string | null
-          hooks: Json
+          hooks: NonNullable<Json>
           id: string
           idx: number
-          platform_meta: Json
+          platform_meta: NonNullable<Json>
           project_id: string
           reason: string | null
           score: number | null
-          scores: Json
+          scores: NonNullable<Json>
           speaker: string | null
           start_s: number
           status: string
@@ -247,21 +251,22 @@ export type Database = {
           video_path: string | null
           viral_score: number | null
         }
+        ComputedFields: never
         Insert: {
-          captions?: Json
+          captions?: NonNullable<Json>
           created_at?: string
           description?: string | null
           end_s?: number
           hashtags?: string[]
           hook?: string | null
-          hooks?: Json
+          hooks?: NonNullable<Json>
           id?: string
           idx?: number
-          platform_meta?: Json
+          platform_meta?: NonNullable<Json>
           project_id: string
           reason?: string | null
           score?: number | null
-          scores?: Json
+          scores?: NonNullable<Json>
           speaker?: string | null
           start_s?: number
           status?: string
@@ -273,20 +278,20 @@ export type Database = {
           viral_score?: number | null
         }
         Update: {
-          captions?: Json
+          captions?: NonNullable<Json>
           created_at?: string
           description?: string | null
           end_s?: number
           hashtags?: string[]
           hook?: string | null
-          hooks?: Json
+          hooks?: NonNullable<Json>
           id?: string
           idx?: number
-          platform_meta?: Json
+          platform_meta?: NonNullable<Json>
           project_id?: string
           reason?: string | null
           score?: number | null
-          scores?: Json
+          scores?: NonNullable<Json>
           speaker?: string | null
           start_s?: number
           status?: string
@@ -315,12 +320,13 @@ export type Database = {
           progress: number
           project_id: string | null
           provider: string | null
-          result: Json
+          result: NonNullable<Json>
           status: string
           type: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error?: string | null
@@ -328,7 +334,7 @@ export type Database = {
           progress?: number
           project_id?: string | null
           provider?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           status?: string
           type: string
           updated_at?: string
@@ -341,7 +347,7 @@ export type Database = {
           progress?: number
           project_id?: string | null
           provider?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           status?: string
           type?: string
           updated_at?: string
@@ -365,6 +371,7 @@ export type Database = {
           state: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           project_id?: string | null
@@ -388,6 +395,7 @@ export type Database = {
           id: string
           niche: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -412,7 +420,7 @@ export type Database = {
           kind: string
           language: string
           length: string | null
-          meta: Json
+          meta: NonNullable<Json>
           mode: string | null
           music: string | null
           platform: string | null
@@ -429,6 +437,7 @@ export type Database = {
           video_path: string | null
           voice: string | null
         }
+        ComputedFields: never
         Insert: {
           caption_style?: string | null
           created_at?: string
@@ -438,7 +447,7 @@ export type Database = {
           kind?: string
           language?: string
           length?: string | null
-          meta?: Json
+          meta?: NonNullable<Json>
           mode?: string | null
           music?: string | null
           platform?: string | null
@@ -464,7 +473,7 @@ export type Database = {
           kind?: string
           language?: string
           length?: string | null
-          meta?: Json
+          meta?: NonNullable<Json>
           mode?: string | null
           music?: string | null
           platform?: string | null
@@ -498,6 +507,7 @@ export type Database = {
           url: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           clip_id?: string | null
@@ -562,6 +572,7 @@ export type Database = {
           video_path: string | null
           visual: string | null
         }
+        ComputedFields: never
         Insert: {
           audio_path?: string | null
           camera?: string | null
@@ -625,6 +636,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign?: string | null
           clip_id?: string | null
@@ -688,6 +700,7 @@ export type Database = {
           user_id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           access_token: string
           created_at?: string
